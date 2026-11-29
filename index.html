@@ -354,5 +354,19 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       }
     }
 
-    function newAnother() {
-      ['n-name', 'n-pho
+   function newAnother() {
+      ['n-name', 'n-phone', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-dd'].forEach(id => $(id).value = '');
+      $('n-age-mode').value = 'years'; nAgeMode();
+      $('new-done').classList.add('hidden');
+      $('new-form').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+
+    fetchBookings();
+    setInterval(() => {
+      const a = document.activeElement;
+      if (key && !(a && a.classList && a.classList.contains('note-input'))) fetchBookings();
+    }, 30000);
+  </script>
+</body>
+</html>
