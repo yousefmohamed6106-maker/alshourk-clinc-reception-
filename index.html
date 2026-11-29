@@ -167,8 +167,17 @@
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const msg = html => { document.getElementById('list').innerHTML = `<div class="empty-msg">${html}</div>`; };
+// الطلب الأساسي: fetch من غير كوكيز (بيحل مشكلة الموبايل لما يكون فيه أكتر من حساب جوجل)، والطريقة القديمة احتياطي
+    async function jsonp(params) {
+      try {
+        const res = await fetch(scriptURL + '?' + new URLSearchParams({ ...params, t: Date.now() }), { credentials: 'omit' });
+        return await res.json();
+      } catch (e) {
+        return jsonpTag(params);
+      }
+    }
 
-    function jsonp(params) {
+    function jsonpTag(params) {
       return new Promise((resolve, reject) => {
         const cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
         const s = document.createElement('script');
