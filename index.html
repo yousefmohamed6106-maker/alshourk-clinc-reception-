@@ -7,34 +7,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
-    :root {
-      --primary: #1b4d89;
-      --primary-dark: #0f3057;
-      --gold: #d4af37;
-      --bg-light: #f4f7fb;
-      --text-dark: #223354;
-      --white: #ffffff;
-      --shadow: 0 10px 30px rgba(27, 77, 137, 0.1);
-      --radius: 16px;
-    }
-
+    :root { --primary: #1b4d89; --primary-dark: #0f3057; --gold: #d4af37; --bg-light: #f4f7fb; --text-dark: #223354; --white: #ffffff; --shadow: 0 10px 30px rgba(27, 77, 137, 0.1); --radius: 16px; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
     body { background-color: var(--bg-light); color: var(--text-dark); min-height: 100vh; padding: 20px 10px; }
     .header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: var(--white); padding: 20px; border-radius: var(--radius); text-align: center; margin-bottom: 20px; box-shadow: var(--shadow); }
     .header h1 { font-size: 1.5rem; margin-bottom: 5px; }
     .header p { color: var(--gold); font-weight: 700; font-size: 0.9rem; }
     .container { max-width: 650px; margin: 0 auto; }
-    
     .search-box { background: var(--white); padding: 18px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; border: 1px solid rgba(27, 77, 137, 0.1); }
     .search-box label { font-weight: 800; color: var(--primary-dark); display: block; margin-bottom: 8px; }
     .search-row { display: flex; gap: 8px; }
     .search-input { flex: 1; padding: 12px 15px; border: 2px solid #cbd5e1; border-radius: 10px; font-size: 1rem; outline: none; }
     .search-input:focus { border-color: var(--primary); }
     .btn-search { background: var(--primary); color: white; border: none; padding: 0 20px; border-radius: 10px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 8px; }
-
     .card { background: var(--white); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 15px; border-right: 5px solid var(--primary); }
-    .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #edf2f7; padding-bottom: 10px; margin-bottom: 10px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #edf2f7; padding-bottom: 10px; margin-bottom: 10px; }
     .patient-name { font-size: 1.2rem; font-weight: 800; color: var(--primary-dark); }
+    .code-tag { display: inline-block; direction: ltr; background: #fffbea; border: 1.5px dashed var(--gold); color: var(--primary-dark); font-weight: 800; font-size: 0.8rem; padding: 2px 8px; border-radius: 8px; margin-top: 4px; user-select: all; }
     .card-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.9rem; font-weight: 600; }
     .info-item { display: flex; align-items: center; gap: 8px; color: #475569; }
     .info-item i { color: var(--gold); }
@@ -44,11 +33,23 @@
     .btn-reject { background: #fee2e2; color: #b91c1c; }
     .btn-delete { background: #f1f5f9; color: #64748b; margin-right: auto; }
     .note-input { width: 100%; padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; margin-top: 8px; font-size: 0.85rem; outline: none; }
-    .badge { padding: 5px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 800; }
+    .badge { padding: 5px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
     .badge-pending { background: #fef3c7; color: #d97706; }
     .badge-approved { background: #dcfce7; color: #15803d; }
     .badge-rejected { background: #fee2e2; color: #b91c1c; }
     .empty-msg { text-align: center; padding: 30px; background: var(--white); border-radius: var(--radius); color: #64748b; font-weight: 700; }
+    .hidden { display: none !important; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 12px; border: 2px solid var(--primary); background: #fff; color: var(--primary); border-radius: 12px; font-weight: 800; font-size: 1rem; cursor: pointer; }
+    .tab.active { background: var(--primary); color: #fff; }
+    .form-group { margin-bottom: 14px; }
+    .form-control { width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 1rem; outline: none; background: #f8fafc; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .error-msg { color: #dc2626; font-weight: 700; font-size: .85rem; margin-bottom: 10px; display: none; }
+    .btn-create { width: 100%; background: var(--primary); color: #fff; border: none; padding: 15px; border-radius: 12px; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+    .btn-create:disabled { opacity: .6; cursor: wait; }
+    .btn-wa { display: block; text-align: center; text-decoration: none; background: #25d366; color: #fff; padding: 14px; border-radius: 12px; font-weight: 800; margin-top: 12px; }
+    .code-box { text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: 3px; color: var(--primary-dark); background: #fffbea; border: 2px dashed var(--gold); border-radius: 12px; padding: 16px; margin: 12px 0; direction: ltr; user-select: all; }
   </style>
 </head>
 <body>
@@ -59,189 +60,299 @@
       <p>عيادة الشروق للرعاية الطبية الشاملة</p>
     </div>
 
+    <div class="tabs">
+      <button class="tab active" id="tab-list" onclick="setView('list')"><i class="fa-solid fa-list"></i> الحجوزات</button>
+      <button class="tab" id="tab-new" onclick="setView('new')"><i class="fa-solid fa-plus"></i> حجز جديد</button>
+    </div>
+
+    <div id="view-list">
     <div class="search-box">
-      <label><i class="fa-solid fa-magnifying-glass"></i> ابحث باسم المريض أو رقم الهاتف (اضغط Enter للبحث):</label>
+      <label><i class="fa-solid fa-magnifying-glass"></i> ابحث بكود الحجز أو اسم المريض أو رقم الهاتف:</label>
       <div class="search-row">
-        <input type="text" id="searchInput" class="search-input" placeholder="اكتب الاسم أو رقم الهاتف واضغط Enter..." onkeypress="handleKeyPress(event)" oninput="filterData()">
+        <input type="text" id="searchInput" class="search-input" placeholder="مثال: SH-7K4M2Q" oninput="filterData()">
         <button class="btn-search" onclick="filterData()"><i class="fa-solid fa-search"></i> بحث</button>
       </div>
     </div>
 
-    <div id="list">
-      <div class="empty-msg">جاري تحميل الحجوزات...</div>
+    <div id="list"><div class="empty-msg">جاري تحميل الحجوزات...</div></div>
+    </div>
+
+    <div id="view-new" class="hidden">
+      <div class="search-box" id="new-form">
+        <div class="form-group">
+          <label>نوع الكشف (عيادة القلب - د. أسماء بركات)</label>
+          <select id="n-service" class="form-control">
+            <option>كشف إيكو (Echo)</option>
+            <option>كشف رسم قلب (ECG)</option>
+            <option>كشف كامل (شامل)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>اسم المريض</label>
+          <input type="text" id="n-name" class="form-control" placeholder="الاسم بالكامل">
+        </div>
+
+        <div class="form-group">
+          <label>السن</label>
+          <select id="n-age-mode" class="form-control" onchange="nAgeMode()">
+            <option value="years">بالسنوات (من سنة فأكثر)</option>
+            <option value="months">بالشهور والأيام (رضيع / أقل من سنة)</option>
+            <option value="days">بالأيام فقط (حديث الولادة)</option>
+          </select>
+          <div id="n-age-years" class="row"><input type="number" id="n-age-y" class="form-control" placeholder="عدد السنوات (مثال: 7)" inputmode="numeric"></div>
+          <div id="n-age-months" class="row hidden">
+            <input type="number" id="n-age-m" class="form-control" placeholder="شهور (مثال: 2)" inputmode="numeric">
+            <input type="number" id="n-age-d" class="form-control" placeholder="أيام (مثال: 17)" inputmode="numeric">
+          </div>
+          <div id="n-age-days" class="row hidden"><input type="number" id="n-age-dd" class="form-control" placeholder="عدد الأيام (مثال: 20)" inputmode="numeric"></div>
+        </div>
+
+        <div class="form-group">
+          <label>رقم التليفون</label>
+          <input type="tel" id="n-phone" class="form-control" placeholder="11 رقم" maxlength="11" inputmode="numeric">
+        </div>
+
+        <div class="form-group">
+          <label>التاريخ (سنة / شهر / يوم)</label>
+          <div class="row">
+            <input type="number" id="n-yy" class="form-control" placeholder="السنة" inputmode="numeric">
+            <input type="number" id="n-mm" class="form-control" placeholder="الشهر" inputmode="numeric">
+            <input type="number" id="n-dd" class="form-control" placeholder="اليوم" inputmode="numeric">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>الساعة (اكتبها: مثال 4:30)</label>
+          <div class="row">
+            <input type="text" id="n-time" class="form-control" placeholder="مثال: 4:30" inputmode="decimal" style="flex:2">
+            <select id="n-ampm" class="form-control" style="flex:1"><option value="PM">مساءً</option><option value="AM">صباحاً</option></select>
+          </div>
+        </div>
+
+        <div id="n-error" class="error-msg"></div>
+        <button class="btn-create" id="n-btn" onclick="createBooking()"><i class="fa-solid fa-check"></i> إنشاء الحجز</button>
+      </div>
+
+      <div class="search-box hidden" id="new-done">
+        <label style="text-align:center"><i class="fa-solid fa-circle-check" style="color:#15803d"></i> تم إنشاء الحجز وتأكيده</label>
+        <div class="code-box" id="n-code"></div>
+        <a id="n-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب</a>
+        <button class="btn-create" style="margin-top:12px" onclick="newAnother()">حجز جديد</button>
+      </div>
     </div>
   </div>
 
   <script>
     const scriptURL = "https://script.google.com/macros/s/AKfycbxsmZ6u1_8LzeB0gggTc81u-KqyJdqhpdtoyUDYtmnfcKnP1KG25eC46n7BXxs-RlHU/exec";
+    let key = sessionStorage.getItem('rk') || '';
     let allBookings = [];
 
-    function fetchBookings() {
-      const oldScript = document.getElementById('jsonp-reception');
-      if (oldScript) oldScript.remove();
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const msg = html => { document.getElementById('list').innerHTML = `<div class="empty-msg">${html}</div>`; };
 
-      const script = document.createElement('script');
-      script.id = 'jsonp-reception';
-      script.src = scriptURL + "?callback=renderData&t=" + Date.now();
-      document.body.appendChild(script);
-    }
-
-    function renderData(data) {
-      allBookings = data || [];
-      filterData();
-    }
-
-    function cleanDateTime(day, time) {
-      let cleanDay = day ? day.toString() : '';
-      let cleanTime = time ? time.toString() : '';
-
-      if (cleanDay.includes('T')) cleanDay = cleanDay.split('T')[0];
-      if (cleanTime.includes('T')) {
-        let parts = cleanTime.split('T')[1];
-        cleanTime = parts.substring(0, 5);
-      }
-
-      if (!cleanDay && !cleanTime) return 'غير محدد';
-      if (!cleanTime) return cleanDay;
-      if (!cleanDay) return cleanTime;
-      return `${cleanDay} - ${cleanTime}`;
-    }
-
-    function render(data) {
-      // 1. حفظ العنصر الذي يكتب فيه الموظف حالياً وقيمته ومكانه لكي لا يضيع أثناء التحديث
-      const activeEl = document.activeElement;
-      const activeId = activeEl ? activeEl.id : null;
-      let selectionStart = 0;
-      let selectionEnd = 0;
-      
-      if (activeEl && (activeEl.tagName === 'INPUT')) {
-        selectionStart = activeEl.selectionStart;
-        selectionEnd = activeEl.selectionEnd;
-      }
-
-      // حفظ القيم المؤقتة لكل خانات الملاحظات المفتوحة وخانة البحث
-      const savedValues = {};
-      document.querySelectorAll('input').forEach(input => {
-        if (input.id) {
-          savedValues[input.id] = input.value;
-        }
+    function jsonp(params) {
+      return new Promise((resolve, reject) => {
+        const cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+        const s = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 15000);
+        function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+        window[cb] = d => { cleanup(); resolve(d); };
+        s.onerror = () => { cleanup(); reject(new Error('network')); };
+        s.src = scriptURL + '?' + new URLSearchParams({ ...params, callback: cb, t: Date.now() });
+        document.body.appendChild(s);
       });
-
-      const list = document.getElementById('list');
-      list.innerHTML = '';
-
-      if (!data || data.length === 0) {
-        list.innerHTML = `<div class="empty-msg"><i class="fa-solid fa-folder-open" style="font-size:2rem; margin-bottom:10px; display:block;"></i>لا توجد نتائج مطابقة للبحث.</div>`;
-        return;
-      }
-
-      data.slice().reverse().forEach(item => {
-        let badgeHtml = '';
-        if (item.status === 'pending') badgeHtml = `<span class="badge badge-pending">⏳ قيد الانتظار</span>`;
-        else if (item.status === 'approved') badgeHtml = `<span class="badge badge-approved">✅ تم القبول</span>`;
-        else if (item.status === 'rejected') badgeHtml = `<span class="badge badge-rejected">❌ تم التأجيل/الرفض</span>`;
-
-        const displayDateTime = cleanDateTime(item.day, item.time);
-
-        // استرجاع القيمة القديمة للملاحظة إن وجدت وإلا قيمة الداتا الأساسية
-        const noteInputId = `note-${item.id}`;
-        const currentNoteValue = savedValues[noteInputId] !== undefined ? savedValues[noteInputId] : (item.note || '');
-
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.id = `card-${item.id}`;
-        card.innerHTML = `
-          <div class="card-header">
-            <span class="patient-name">${item.name || 'بدون اسم'}</span>
-            ${badgeHtml}
-          </div>
-          <div class="card-body">
-            <div class="info-item"><i class="fa-solid fa-phone"></i> ${item.phone || '-'}</div>
-            <div class="info-item"><i class="fa-solid fa-clock"></i> ${displayDateTime}</div>
-            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-user-doctor"></i> ${item.dept || '-'}</div>
-            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-notes-medical"></i> الكشف: ${item.service || '-'}</div>
-          </div>
-          
-          <div style="margin-top: 10px;">
-            <input type="text" id="${noteInputId}" class="note-input" placeholder="اكتب ملاحظة أو موعد بديل للمريض (مثال: تعال الساعة 7)" value="${currentNoteValue}">
-          </div>
-
-          <div class="actions">
-            <button class="btn btn-approve" onclick="updateStatus('${item.id}', 'approved')"><i class="fa-solid fa-check"></i> قبول الموعد</button>
-            <button class="btn btn-reject" onclick="updateStatus('${item.id}', 'rejected')"><i class="fa-solid fa-xmark"></i> رفض / تأجيل</button>
-            <button class="btn btn-delete" onclick="deleteItem('${item.id}')"><i class="fa-solid fa-trash"></i> حذف</button>
-          </div>
-        `;
-        list.appendChild(card);
-      });
-
-      // 2. إعادة التركيز على نفس خانة البحث أو الملاحظة اللي كان الموظف يكتب فيها
-      if (activeId) {
-        const restoredEl = document.getElementById(activeId);
-        if (restoredEl) {
-          restoredEl.focus();
-          try {
-            restoredEl.setSelectionRange(selectionStart, selectionEnd);
-          } catch (err) {}
-        }
-      }
     }
 
-    function handleKeyPress(e) {
-      if (e.key === 'Enter') {
+    async function fetchBookings() {
+      if (!key) {
+        key = (prompt('ادخل الرمز السري للريسبشن') || '').trim();
+        if (!key) { msg('الصفحة محمية بالرمز السري.<br><button class="btn btn-approve" style="margin:12px auto 0" onclick="fetchBookings()">إدخال الرمز</button>'); return; }
+      }
+      try {
+        const r = await jsonp({ action: 'list', key });
+        if (!r.ok) {
+          if (r.error === 'unauthorized') {
+            key = ''; sessionStorage.removeItem('rk');
+            msg('الرمز السري غير صحيح.<br><button class="btn btn-approve" style="margin:12px auto 0" onclick="fetchBookings()">إعادة المحاولة</button>');
+          } else msg('حدث خطأ أثناء تحميل الحجوزات.');
+          return;
+        }
+        sessionStorage.setItem('rk', key);
+        allBookings = r.bookings || [];
         filterData();
+      } catch (e) {
+        if (!allBookings.length) msg('تعذر الاتصال بالسيرفر، سيتم إعادة المحاولة تلقائياً.');
       }
     }
 
     function filterData() {
-      const searchInput = document.getElementById('searchInput');
-      const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
-      const filtered = allBookings.filter(i => (i.name && i.name.toLowerCase().includes(q)) || (i.phone && i.phone.toString().includes(q)));
-      render(filtered);
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      render(allBookings.filter(b =>
+        (b.code || '').toLowerCase().includes(q) ||
+        (b.name || '').toLowerCase().includes(q) ||
+        (b.phone || '').includes(q)
+      ));
     }
 
-    async function updateStatus(id, newStatus) {
-      const noteInput = document.getElementById(`note-${id}`);
-      const noteVal = noteInput ? noteInput.value.trim() : '';
+    const BADGES = {
+      pending: '<span class="badge badge-pending">⏳ قيد الانتظار</span>',
+      approved: '<span class="badge badge-approved">✅ تم القبول</span>',
+      rejected: '<span class="badge badge-rejected">❌ تم التأجيل/الرفض</span>'
+    };
 
+    function render(data) {
+      // نحافظ على الملاحظات اللي الموظف بيكتبها أثناء التحديث
+      const typed = {};
+      document.querySelectorAll('.note-input').forEach(i => { if (i.value !== i.defaultValue) typed[i.id] = i.value; });
+
+      if (!data.length) { msg('<i class="fa-solid fa-folder-open" style="font-size:2rem; margin-bottom:10px; display:block;"></i>لا توجد نتائج مطابقة.'); return; }
+
+      document.getElementById('list').innerHTML = data.slice().reverse().map(b => {
+        const c = esc(b.code), nid = 'note-' + c;
+        const note = typed[nid] !== undefined ? typed[nid] : (b.note || '');
+        return `
+        <div class="card">
+          <div class="card-header">
+            <div><div class="patient-name">${esc(b.name) || 'بدون اسم'}</div><span class="code-tag">${c}</span></div>
+            ${BADGES[b.status] || ''}
+          </div>
+          <div class="card-body">
+            <div class="info-item"><i class="fa-solid fa-phone"></i> ${esc(b.phone) || '-'}</div>
+            <div class="info-item"><i class="fa-solid fa-cake-candles"></i> ${esc(b.age) || '-'}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-clock"></i> ${esc(b.day)} - ${esc(b.time)}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-user-doctor"></i> ${esc(b.dept) || '-'}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-notes-medical"></i> الكشف: ${esc(b.service) || '-'}</div>
+          </div>
+          <input type="text" id="${nid}" class="note-input" placeholder="اكتب ملاحظة أو موعد بديل للمريض (مثال: تعال الساعة 7)" value="${esc(note)}">
+          <div class="actions">
+            <button class="btn btn-approve" onclick="updateStatus('${c}', 'approved')"><i class="fa-solid fa-check"></i> قبول الموعد</button>
+            <button class="btn btn-reject" onclick="updateStatus('${c}', 'rejected')"><i class="fa-solid fa-xmark"></i> رفض / تأجيل</button>
+            <button class="btn btn-delete" onclick="deleteItem('${c}')"><i class="fa-solid fa-trash"></i> حذف</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function updateStatus(code, status) {
+      const note = (document.getElementById('note-' + code)?.value || '').trim();
       try {
-        await fetch(scriptURL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: "updateStatus", id: id, status: newStatus, note: noteVal })
-        });
-        
-        alert(newStatus === 'approved' ? 'تم قبول الموعد بنجاح!' : 'تم رفض/تأجيل الموعد وإرسال الملاحظة للمريض!');
-        setTimeout(fetchBookings, 1200);
-      } catch (e) {
-        alert('حدث خطأ أثناء التحديث.');
+        const r = await jsonp({ action: 'update', key, code, status, note });
+        if (!r.ok) throw new Error(r.error);
+        alert(status === 'approved' ? 'تم قبول الموعد.' : 'تم رفض/تأجيل الموعد، والملاحظة هتظهر للمريض عند الاستعلام بالكود.');
+        fetchBookings();
+      } catch (e) { alert('حدث خطأ أثناء التحديث.'); }
+    }
+
+    async function deleteItem(code) {
+      if (!confirm('هل أنت متأكد من إزالة هذا الحجز نهائياً؟')) return;
+      try {
+        const r = await jsonp({ action: 'delete', key, code });
+        if (!r.ok) throw new Error(r.error);
+        fetchBookings();
+      } catch (e) { alert('حدث خطأ أثناء الحذف.'); }
+    }
+
+    // ===== حجز جديد من الريسبشن =====
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, '0');
+
+    function setView(v) {
+      $('view-list').classList.toggle('hidden', v !== 'list');
+      $('view-new').classList.toggle('hidden', v !== 'new');
+      $('tab-list').classList.toggle('active', v === 'list');
+      $('tab-new').classList.toggle('active', v === 'new');
+      if (v === 'new' && !$('n-yy').value) {
+        const d = new Date();
+        $('n-yy').value = d.getFullYear(); $('n-mm').value = d.getMonth() + 1; $('n-dd').value = d.getDate();
       }
     }
 
-    async function deleteItem(id) {
-      if (confirm('هل أنت متأكد من إزالة هذا الحجز نهائياً؟')) {
-        const cardElem = document.getElementById(`card-${id}`);
-        if (cardElem) cardElem.style.display = 'none';
+    function nAgeMode() {
+      const m = $('n-age-mode').value;
+      $('n-age-years').classList.toggle('hidden', m !== 'years');
+      $('n-age-months').classList.toggle('hidden', m !== 'months');
+      $('n-age-days').classList.toggle('hidden', m !== 'days');
+    }
 
-        try {
-          await fetch(scriptURL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: "deleteBooking", id: id })
-          });
-          alert('تم حذف الحجز بنجاح!');
-          setTimeout(fetchBookings, 1000);
-        } catch (e) {
-          alert('حدث خطأ أثناء الحذف.');
-          if (cardElem) cardElem.style.display = 'block';
+    function nGetAge() {
+      const mode = $('n-age-mode').value;
+      const n = id => { const v = $(id).value.trim(); return v === '' ? 0 : Number(v); };
+      if (mode === 'years') {
+        const y = n('n-age-y');
+        return (Number.isInteger(y) && y >= 1 && y <= 120) ? `${y} سنة` : null;
+      }
+      if (mode === 'months') {
+        const m = n('n-age-m'), d = n('n-age-d');
+        if (!Number.isInteger(m) || !Number.isInteger(d) || m < 0 || d < 0 || m > 59 || d > 30 || (m + d) === 0) return null;
+        const parts = [];
+        if (m) parts.push(`${m} شهر`);
+        if (d) parts.push(`${d} يوم`);
+        return parts.join(' و');
+      }
+      const dd = n('n-age-dd');
+      return (Number.isInteger(dd) && dd >= 1 && dd <= 365) ? `${dd} يوم` : null;
+    }
+
+    function nGetDate() {
+      const y = Number($('n-yy').value), m = Number($('n-mm').value), d = Number($('n-dd').value);
+      if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d) || y < 2000 || y > 2100) return null;
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+      return `${pad(d)}/${pad(m)}/${y}`;
+    }
+
+    function nGetTime() {
+      const mt = $('n-time').value.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?$/);
+      if (!mt) return null;
+      let h = Number(mt[1]); const m = mt[2] ? Number(mt[2]) : 0;
+      let period = $('n-ampm').value;
+      if (m > 59 || h > 23 || h < 1) return null;
+      if (h > 12) { h -= 12; period = 'PM'; }
+      return `${pad(h)}:${pad(m)} ${period}`;
+    }
+
+    async function createBooking() {
+      const err = $('n-error'); err.style.display = 'none';
+      const name = $('n-name').value.trim(), phone = $('n-phone').value.trim();
+      const age = nGetAge(), day = nGetDate(), time = nGetTime();
+      const problems = [];
+      if (!name || name.split(' ').filter(w => w).length < 2) problems.push('اكتب اسم المريض (اسمين على الأقل)');
+      if (!age) problems.push('السن غير صحيح');
+      if (!/^\d{11}$/.test(phone)) problems.push('رقم التليفون لازم 11 رقم');
+      if (!day) problems.push('التاريخ غير صحيح');
+      if (!time) problems.push('الساعة غير صحيحة (مثال: 4:30)');
+      if (problems.length) { err.innerHTML = problems.join('<br>'); err.style.display = 'block'; return; }
+
+      if (!key) {
+        key = (prompt('ادخل الرمز السري للريسبشن') || '').trim();
+        if (!key) return;
+      }
+      const btn = $('n-btn'); btn.disabled = true;
+      try {
+        const dept = 'عيادة القلب (د. أسماء بركات)';
+        const r = await jsonp({ action: 'add', name, age, phone, dept, service: $('n-service').value, day, time });
+        if (!r.ok) throw new Error(r.error);
+        // حجز الريسبشن بيتأكد مباشرة
+        const u = await jsonp({ action: 'update', key, code: r.code, status: 'approved', note: '' });
+        if (u.ok) sessionStorage.setItem('rk', key);
+        else {
+          if (u.error === 'unauthorized') { key = ''; sessionStorage.removeItem('rk'); }
+          alert('الحجز اتسجل بالكود ده، لكن ماتأكدش تلقائياً لأن الرمز السري غلط. أكّده من تاب الحجوزات.');
         }
+        $('n-code').textContent = r.code;
+        const waPhone = '2' + phone;
+        const text = `عيادة الشروق: تم حجز موعدك.\nكود الحجز: ${r.code}\nالموعد: ${day} الساعة ${time}\nاحتفظ بالكود للاستعلام عن حجزك.`;
+        $('n-wa').href = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(text)}`;
+        $('new-form').classList.add('hidden');
+        $('new-done').classList.remove('hidden');
+        fetchBookings();
+      } catch (e) {
+        alert('تعذر إنشاء الحجز، تأكد من الإنترنت وحاول مرة أخرى.');
+      } finally {
+        btn.disabled = false;
       }
     }
 
-    fetchBookings();
-    setInterval(fetchBookings, 30000);
-  </script>
-</body>
-</html>
+    function newAnother() {
+      ['n-name', 'n-pho
