@@ -50,6 +50,13 @@
     .btn-create:disabled { opacity: .6; cursor: wait; }
     .btn-wa { display: block; text-align: center; text-decoration: none; background: #25d366; color: #fff; padding: 14px; border-radius: 12px; font-weight: 800; margin-top: 12px; }
     .code-box { text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: 3px; color: var(--primary-dark); background: #fffbea; border: 2px dashed var(--gold); border-radius: 12px; padding: 16px; margin: 12px 0; direction: ltr; user-select: all; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat { background: #fff; border-radius: 12px; padding: 10px 6px; text-align: center; box-shadow: var(--shadow); }
+    .stat b { display: block; font-size: 1.25rem; color: var(--primary-dark); }
+    .stat span { font-size: .75rem; color: #64748b; font-weight: 700; }
+    .btn-done { background: #dbeafe; color: #1d4ed8; }
+    .badge-done { background: #dbeafe; color: #1d4ed8; }
+    @media print { body * { visibility: hidden; } #receipt, #receipt * { visibility: visible; } #receipt { position: absolute; top: 0; left: 0; width: 100%; } }
   </style>
 </head>
 <body>
@@ -66,6 +73,11 @@
     </div>
 
     <div id="view-list">
+    <div class="stats" id="stats"></div>
+    <div class="tabs" style="margin-bottom:12px">
+      <button class="tab active" id="f-all" onclick="setFilter(false)">كل الحجوزات</button>
+      <button class="tab" id="f-today" onclick="setFilter(true)">حجوزات اليوم</button>
+    </div>
     <div class="search-box">
       <label><i class="fa-solid fa-magnifying-glass"></i> ابحث بكود الحجز أو اسم المريض أو رقم الهاتف:</label>
       <div class="search-row">
@@ -98,6 +110,7 @@
           <select id="n-age-mode" class="form-control" onchange="nAgeMode()">
             <option value="years">بالسنوات (من سنة فأكثر)</option>
             <option value="months">بالشهور والأيام (رضيع / أقل من سنة)</option>
+            <option value="monthsonly">بالشهور فقط (رضيع)</option>
             <option value="days">بالأيام فقط (حديث الولادة)</option>
           </select>
           <div id="n-age-years" class="row"><input type="number" id="n-age-y" class="form-control" placeholder="عدد السنوات (مثال: 7)" inputmode="numeric"></div>
@@ -105,6 +118,7 @@
             <input type="number" id="n-age-m" class="form-control" placeholder="شهور (مثال: 2)" inputmode="numeric">
             <input type="number" id="n-age-d" class="form-control" placeholder="أيام (مثال: 17)" inputmode="numeric">
           </div>
+          <div id="n-age-monthsonly" class="row hidden"><input type="number" id="n-age-mo" class="form-control" placeholder="عدد الشهور (مثال: 8)" inputmode="numeric"></div>
           <div id="n-age-days" class="row hidden"><input type="number" id="n-age-dd" class="form-control" placeholder="عدد الأيام (مثال: 20)" inputmode="numeric"></div>
         </div>
 
@@ -130,13 +144,16 @@
           </div>
         </div>
 
+        <div id="n-price" style="background:#eef6ff;border:1.5px solid #bcd7f5;color:#0f3057;font-weight:800;padding:12px;border-radius:10px;text-align:center;margin-bottom:12px"></div>
+
         <div id="n-error" class="error-msg"></div>
         <button class="btn-create" id="n-btn" onclick="createBooking()"><i class="fa-solid fa-check"></i> إنشاء الحجز</button>
       </div>
 
       <div class="search-box hidden" id="new-done">
         <label style="text-align:center"><i class="fa-solid fa-circle-check" style="color:#15803d"></i> تم إنشاء الحجز وتأكيده</label>
-        <div class="code-box" id="n-code"></div>
+        <div id="receipt" style="margin-top:12px"></div>
+        <button class="btn-create" style="margin-top:12px;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="window.print()"><i class="fa-solid fa-print"></i> طباعة الإيصال</button>
         <a id="n-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب</a>
         <button class="btn-create" style="margin-top:12px" onclick="newAnother()">حجز جديد</button>
       </div>
@@ -144,7 +161,7 @@
   </div>
 
   <script>
-const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5PfD_da-Rlq8Yj9Rpwh7MyWYBjpPBkWrPIOSfHDylhEGIxRGw/exec";
+    const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5PfD_da-Rlq8Yj9Rpwh7MyWYBjpPBkWrPIOSfHDylhEGIxRGw/exec";
     let key = sessionStorage.getItem('rk') || '';
     let allBookings = [];
 
@@ -186,19 +203,47 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       }
     }
 
+    let onlyToday = false;
+    function bDate(b) { const m = String(b.day || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${+m[1]}/${+m[2]}/${m[3]}` : ''; }
+    function todayStr() { const d = new Date(); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; }
+    function bPrice(b) { const m = String(b.service || '').match(/(\d+)\s*جنيه/); return m ? Number(m[1]) : 0; }
+    function tMin(b) { const m = String(b.time || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i); if (!m) return 0; let h = (+m[1]) % 12; if (m[3].toUpperCase() === 'PM') h += 12; return h * 60 + (+m[2]); }
+
+    function setFilter(v) {
+      onlyToday = v;
+      document.getElementById('f-all').classList.toggle('active', !v);
+      document.getElementById('f-today').classList.toggle('active', v);
+      filterData();
+    }
+
+    function renderStats() {
+      const t = allBookings.filter(b => bDate(b) === todayStr());
+      const by = s => t.filter(b => b.status === s);
+      const sum = arr => arr.reduce((a, b) => a + bPrice(b), 0);
+      const box = (n, label) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`;
+      document.getElementById('stats').innerHTML =
+        box(t.length, 'حجوزات اليوم') + box(by('pending').length, 'في الانتظار') + box(by('approved').length, 'مقبول') +
+        box(by('done').length, 'تم الكشف') + box(sum(by('done')) + ' ج', 'المحصّل اليوم') + box(sum(by('approved').concat(by('done'))) + ' ج', 'المتوقع اليوم');
+    }
+
     function filterData() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      render(allBookings.filter(b =>
+      let rows = allBookings.filter(b =>
         (b.code || '').toLowerCase().includes(q) ||
         (b.name || '').toLowerCase().includes(q) ||
         (b.phone || '').includes(q)
-      ));
+      );
+      if (onlyToday) rows = rows.filter(b => bDate(b) === todayStr()).sort((a, b) => tMin(a) - tMin(b));
+      else rows = rows.slice().reverse();
+      render(rows);
+      renderStats();
     }
 
     const BADGES = {
       pending: '<span class="badge badge-pending">⏳ قيد الانتظار</span>',
       approved: '<span class="badge badge-approved">✅ تم القبول</span>',
-      rejected: '<span class="badge badge-rejected">❌ تم التأجيل/الرفض</span>'
+      rejected: '<span class="badge badge-rejected">❌ تم التأجيل/الرفض</span>',
+      done: '<span class="badge badge-done">💰 تم الكشف والدفع</span>'
     };
 
     function render(data) {
@@ -208,7 +253,7 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
 
       if (!data.length) { msg('<i class="fa-solid fa-folder-open" style="font-size:2rem; margin-bottom:10px; display:block;"></i>لا توجد نتائج مطابقة.'); return; }
 
-      document.getElementById('list').innerHTML = data.slice().reverse().map(b => {
+      document.getElementById('list').innerHTML = data.map(b => {
         const c = esc(b.code), nid = 'note-' + c;
         const note = typed[nid] !== undefined ? typed[nid] : (b.note || '');
         return `
@@ -226,6 +271,7 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
           </div>
           <input type="text" id="${nid}" class="note-input" placeholder="اكتب ملاحظة أو موعد بديل للمريض (مثال: تعال الساعة 7)" value="${esc(note)}">
           <div class="actions">
+            <button class="btn btn-done" onclick="updateStatus('${c}', 'done')"><i class="fa-solid fa-money-bill-wave"></i> تم الكشف والدفع</button>
             <button class="btn btn-approve" onclick="updateStatus('${c}', 'approved')"><i class="fa-solid fa-check"></i> قبول الموعد</button>
             <button class="btn btn-reject" onclick="updateStatus('${c}', 'rejected')"><i class="fa-solid fa-xmark"></i> رفض / تأجيل</button>
             <button class="btn btn-delete" onclick="deleteItem('${c}')"><i class="fa-solid fa-trash"></i> حذف</button>
@@ -239,7 +285,7 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       try {
         const r = await jsonp({ action: 'update', key, code, status, note });
         if (!r.ok) throw new Error(r.error);
-        alert(status === 'approved' ? 'تم قبول الموعد.' : 'تم رفض/تأجيل الموعد، والملاحظة هتظهر للمريض عند الاستعلام بالكود.');
+        alert(status === 'approved' ? 'تم قبول الموعد.' : status === 'done' ? 'تم تسجيل الكشف والدفع.' : 'تم رفض/تأجيل الموعد، والملاحظة هتظهر للمريض عند الاستعلام بالكود.');
         fetchBookings();
       } catch (e) { alert('حدث خطأ أثناء التحديث.'); }
     }
@@ -257,6 +303,40 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
     const $ = id => document.getElementById(id);
     const pad = n => String(n).padStart(2, '0');
 
+    // ---- الأسعار ----
+    function priceFor(service, years) {
+      if (service.includes('Echo')) return years === null ? null : (years < 18 ? 400 : 350);
+      if (service.includes('ECG')) return 50;
+      return 450;
+    }
+    function nAgeYears() {
+      if ($('n-age-mode').value !== 'years') return nGetAge() ? 0 : null; // أقل من سنة
+      const y = Number($('n-age-y').value);
+      return (Number.isInteger(y) && y >= 1 && y <= 120) ? y : null;
+    }
+    function updateNPrice() {
+      const box = $('n-price'); if (!box) return;
+      const p = priceFor($('n-service').value, nAgeYears());
+      box.textContent = p === null ? 'سعر الكشف: يظهر بعد إدخال السن' : `سعر الكشف: ${p} جنيه`;
+    }
+    document.addEventListener('input', updateNPrice);
+    document.addEventListener('change', updateNPrice);
+    updateNPrice();
+
+    // ---- الإيصال ----
+    function receiptHTML(d) {
+      const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #e2e8f0"><span style="color:#64748b;font-weight:700">${k}</span><span style="font-weight:800;text-align:left">${esc(v)}</span></div>`;
+      return `<div style="border:2px solid #1b4d89;border-radius:14px;padding:16px;background:#fff">
+        <div style="text-align:center;border-bottom:2px solid #d4af37;padding-bottom:10px;margin-bottom:6px">
+          <div style="font-size:1.25rem;font-weight:800;color:#0f3057">عيادة الشروق</div>
+          <div style="font-size:.85rem;color:#64748b;font-weight:700">للرعاية الطبية الشاملة — إيصال حجز</div>
+        </div>
+        <div style="text-align:center;font-size:1.7rem;font-weight:800;letter-spacing:2px;direction:ltr;color:#0f3057;padding:8px 0;background:#fffbea;border:2px dashed #d4af37;border-radius:10px;margin:8px 0">${esc(d.code)}</div>
+        ${row('اسم المريض', d.name)}${row('السن', d.age)}${row('نوع الكشف', d.service)}${row('سعر الكشف', d.price + ' جنيه')}${row('الموعد', d.day + ' - الساعة ' + d.time)}${row('العيادة', d.dept)}
+        <div style="text-align:center;font-size:.8rem;color:#64748b;margin-top:10px;font-weight:600">${esc(d.note)}</div>
+      </div>`;
+    }
+
     function setView(v) {
       $('view-list').classList.toggle('hidden', v !== 'list');
       $('view-new').classList.toggle('hidden', v !== 'new');
@@ -272,6 +352,7 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       const m = $('n-age-mode').value;
       $('n-age-years').classList.toggle('hidden', m !== 'years');
       $('n-age-months').classList.toggle('hidden', m !== 'months');
+      $('n-age-monthsonly').classList.toggle('hidden', m !== 'monthsonly');
       $('n-age-days').classList.toggle('hidden', m !== 'days');
     }
 
@@ -289,6 +370,10 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
         if (m) parts.push(`${m} شهر`);
         if (d) parts.push(`${d} يوم`);
         return parts.join(' و');
+      }
+      if (mode === 'monthsonly') {
+        const mo = n('n-age-mo');
+        return (Number.isInteger(mo) && mo >= 1 && mo <= 59) ? `${mo} شهر` : null;
       }
       const dd = n('n-age-dd');
       return (Number.isInteger(dd) && dd >= 1 && dd <= 365) ? `${dd} يوم` : null;
@@ -331,7 +416,14 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       const btn = $('n-btn'); btn.disabled = true;
       try {
         const dept = 'عيادة القلب (د. أسماء بركات)';
-        const r = await jsonp({ action: 'add', name, age, phone, dept, service: $('n-service').value, day, time });
+        const svcName = $('n-service').value;
+        const price = priceFor(svcName, nAgeYears());
+        const payload = { action: 'add', name, age, phone, dept, service: `${svcName} - ${price} جنيه`, day, time };
+        let r = await jsonp(payload);
+        if (!r.ok && r.error === 'slot_taken') {
+          if (!confirm('الميعاد ده (أو قريب منه بأقل من 15 دقيقة) محجوز لمريض تاني. تحجز برضو؟')) return;
+          r = await jsonp({ ...payload, key, force: '1' });
+        }
         if (!r.ok) throw new Error(r.error);
         // حجز الريسبشن بيتأكد مباشرة
         const u = await jsonp({ action: 'update', key, code: r.code, status: 'approved', note: '' });
@@ -340,7 +432,7 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
           if (u.error === 'unauthorized') { key = ''; sessionStorage.removeItem('rk'); }
           alert('الحجز اتسجل بالكود ده، لكن ماتأكدش تلقائياً لأن الرمز السري غلط. أكّده من تاب الحجوزات.');
         }
-        $('n-code').textContent = r.code;
+        $('receipt').innerHTML = receiptHTML({ code: r.code, name, age, service: svcName, price, dept, day, time, note: 'تم تأكيد الحجز.' });
         const waPhone = '2' + phone;
         const text = `عيادة الشروق: تم حجز موعدك.\nكود الحجز: ${r.code}\nالموعد: ${day} الساعة ${time}\nاحتفظ بالكود للاستعلام عن حجزك.`;
         $('n-wa').href = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(text)}`;
@@ -354,8 +446,8 @@ const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5
       }
     }
 
-   function newAnother() {
-      ['n-name', 'n-phone', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-dd'].forEach(id => $(id).value = '');
+    function newAnother() {
+      ['n-name', 'n-phone', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-mo', 'n-age-dd'].forEach(id => $(id).value = '');
       $('n-age-mode').value = 'years'; nAgeMode();
       $('new-done').classList.add('hidden');
       $('new-form').classList.remove('hidden');
