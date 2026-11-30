@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>لوحة الريسبشن - عيادة الشروق</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1b4d89">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
@@ -351,7 +354,7 @@
           printSlip();
         }
       } catch (e) {
-        alert('تعذر حفظ التعديل. اتأكد إن Code.gs اتحدّث وإن الرمز السري صح.');
+        alert('تعذر حفظ التعديل: ' + (e.message || 'خطأ غير معروف'));
       } finally { btn.disabled = false; }
     }
 
@@ -632,6 +635,9 @@
       const a = document.activeElement;
       if (key && !(a && a.classList && a.classList.contains('note-input'))) fetchBookings();
     }, 30000);
+
+    // تسجيل التطبيق (PWA)
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
   </script>
 </body>
 </html>
