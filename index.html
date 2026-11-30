@@ -68,14 +68,12 @@
     .rep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 8px; border-right: 4px solid var(--gold); }
     .rep-row .sub { font-size: .8rem; color: #64748b; font-weight: 600; margin-top: 2px; }
     .rep-row .amt { font-weight: 800; color: #15803d; white-space: nowrap; }
-   #print-slip { display: none; }
     #print-slip { display: none; }
-#print-slip .no-print { display: none !important; }
-@media print {
     @media print {
-      @page { size: A4; margin: 0; }
-      .container { display: none !important; }
-      #print-slip { display: block; position: absolute; width: 94mm; }
+      @page { size: 100mm 150mm; margin: 0; }
+      html, body { margin: 0; padding: 0; min-height: 0; background: #fff; }
+      .container, .modal { display: none !important; }
+      #print-slip { display: block; position: absolute; left: 0; top: 0; width: 100mm; padding: 6mm; }
     }
   </style>
 </head>
@@ -162,7 +160,7 @@
         </div>
 
         <div class="form-group">
-          <label>التاريخ الحجز (سنة / شهر / يوم)</label>
+          <label>التاريخ (سنة / شهر / يوم)</label>
           <div class="row">
             <input type="number" id="n-yy" class="form-control" placeholder="السنة" inputmode="numeric">
             <input type="number" id="n-mm" class="form-control" placeholder="الشهر" inputmode="numeric">
@@ -190,12 +188,8 @@
       <div class="search-box hidden" id="new-done">
         <label style="text-align:center"><i class="fa-solid fa-circle-check" style="color:#15803d"></i> تم إنشاء الحجز وتأكيده</label>
         <div id="receipt" style="margin-top:12px"></div>
-        <div style="display:flex;gap:8px;margin-top:12px">
-          <select id="slot" class="form-control" style="flex:1.4"></select>
-          <button class="btn-create" style="flex:1;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="printSlip()"><i class="fa-solid fa-print"></i> طباعة</button>
-        </div>
-        <div style="font-size:.8rem;color:#64748b;margin-top:6px;font-weight:600">اختار مكان الإيصال على الورقة. بعد الطباعة رجّع نفس الورقة للطابعة واطبع الإيصال التالي في الخانة اللي بعدها. لما الورقة تخلص دوس "ورقة جديدة".
-          <button onclick="resetSheet()" style="background:none;border:none;color:var(--primary);font-weight:800;cursor:pointer;text-decoration:underline">ورقة جديدة</button></div>
+        <button class="btn-create" style="margin-top:12px;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="printSlip()"><i class="fa-solid fa-print"></i> طباعة الإيصال</button>
+        <div style="font-size:.8rem;color:#64748b;margin-top:6px;font-weight:600">حط ورقة 10×15 سم (4×6 بوصة) في الدرج، واختار نفس المقاس في نافذة الطباعة.</div>
         <a id="n-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب</a>
         <button class="btn-create" style="margin-top:12px" onclick="newAnother()">حجز جديد</button>
       </div>
@@ -289,41 +283,17 @@
 
 
     // ---- طباعة إيصال صغير (10 إيصالات في ورقة A4) ----
-    ${row('الاسم', d.name)}${row('السن', d.age)}${d.visit ? row('الزيارة', d.visit) : ''}${row('الكشف', String(d.service).replace(/\s*-\s*\d+\s*جنيه/g, ''))}${row('الموعد', d.day + ' - ' + d.time)}
-      const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-bottom:1px dashed #888;font-size:10px;line-height:1.4"><span>${k}</span><b style="text-align:left;word-break:break-word">${esc(v)}</b></div>`;
-      return `<div style="border:1.5px dashed #000;padding:6px;font-family:Tajawal,sans-serif;direction:rtl;color:#000;background:#fff">
-        <div style="text-align:center;font-weight:800;font-size:12px">عيادة الشروق — إيصال حجز</div>
-        <div style="text-align:center;font-weight:800;font-size:15px;letter-spacing:2px;direction:ltr;margin:3px 0;border:1px solid #000;border-radius:4px;padding:1px">${esc(d.code)}</div>
-        ${row('الاسم', d.name)}${row('السن', d.age)}${d.visit ? row('الزيارة', d.visit) : ''}${row('الكشف', d.service)}${d.discount > 0 ? row('خصم', d.discount + ' جنيه') : ''}${row('السعر', d.price + ' جنيه')}${row('الموعد', d.day + ' - ' + d.time)}
-        <div style="text-align:center;font-size:8.5px;margin-top:2px">${esc(d.note)}</div>
+    function compactReceipt(d) {
+      const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px dashed #888;font-size:13px;line-height:1.5"><span>${k}</span><b style="text-align:left;word-break:break-word">${esc(v)}</b></div>`;
+      return `<div style="border:2px dashed #000;padding:10px;font-family:Tajawal,sans-serif;direction:rtl;color:#000;background:#fff">
+        <div style="text-align:center;font-weight:800;font-size:17px">عيادة الشروق — إيصال حجز</div>
+        <div style="text-align:center;font-weight:800;font-size:26px;letter-spacing:3px;direction:ltr;margin:8px 0;border:2px solid #000;border-radius:6px;padding:4px">${esc(d.code)}</div>
+        ${row('الاسم', d.name)}${row('السن', d.age)}${d.visit ? row('الزيارة', d.visit) : ''}${row('الكشف', d.service)}${row('الموعد', d.day + ' - ' + d.time)}
+        <div style="text-align:center;font-size:11px;margin-top:8px">${esc(d.note)}</div>
       </div>`;
     }
 
-    (function buildSlots() {
-      const sel = $('slot');
-      for (let n = 1; n <= 10; n++) {
-        const col = (n - 1) % 2, row = Math.floor((n - 1) / 2);
-        sel.add(new Option(`خانة ${n} (صف ${row + 1} - ${col ? 'يمين' : 'يسار'})`, n));
-      }
-      try { sel.value = localStorage.getItem('slot') || '1'; } catch (e) {}
-    })();
-
-    function printSlip() {
-      const n = Number($('slot').value) || 1;
-      const col = (n - 1) % 2, row = Math.floor((n - 1) / 2);
-      const el = $('print-slip');
-      el.style.left = (8 + col * 100) + 'mm';
-      el.style.top = (8 + row * 56) + 'mm';
-      window.print();
-      const next = n >= 10 ? 1 : n + 1;
-      $('slot').value = next;
-      try { localStorage.setItem('slot', String(next)); } catch (e) {}
-    }
-
-    function resetSheet() {
-      $('slot').value = 1;
-      try { localStorage.setItem('slot', '1'); } catch (e) {}
-    }
+    function printSlip() { window.print(); }
 
     // ---- نوع الزيارة + تعديل الحجز ----
     const SERVICES = ['كشف إيكو (Echo)', 'كشف رسم قلب (ECG)', 'كشف كامل (شامل)'];
@@ -689,7 +659,7 @@
         const dept = 'عيادة القلب (د. أسماء بركات)';
         const svcName = $('n-service').value;
         const price = Math.max(0, priceFor(svcName, nAgeYears()) - disc);
-        const payload = { action: 'add', name, age, phone, dept, service: serviceString([svcName], visitType === 're', price), day, time, key, referrer, discount: disc };
+        , dept, service: serviceString([svcName], visitType === 're', price), day, time, key, referrer, discount: disc };
         let r = await jsonp(payload);
         if (!r.ok && r.error === 'slot_taken') {
           if (!confirm('الميعاد ده (أو قريب منه بأقل من 15 دقيقة) محجوز لمريض تاني. تحجز برضو؟')) return;
