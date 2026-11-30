@@ -1,4 +1,4 @@
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
@@ -312,7 +312,7 @@
       s = s.replace(/\s*-\s*\d+\s*جنيه\s*$/, '');
       return { revisit, names: s.split(' + ').map(x => x.trim()).filter(Boolean) };
     }
- match(/^(\d+)\s*سنة/); return m ? Number(m[1]) : 0; }
+     function ageYearsOf(b) { const m = String(b.age || '').match(/^(\d+)\s*سنة/); return m ? Number(m[1]) : 0; }
     function totalPrice(names, years) { return names.reduce((a, n) => a + priceFor(n, years), 0); }
     function serviceString(names, revisit, price) { return `${revisit ? 'إعادة كشف: ' : ''}${names.join(' + ')} - ${price} جنيه`; }
 
