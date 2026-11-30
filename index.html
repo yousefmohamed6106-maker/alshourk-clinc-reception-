@@ -68,7 +68,10 @@
     .rep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 8px; border-right: 4px solid var(--gold); }
     .rep-row .sub { font-size: .8rem; color: #64748b; font-weight: 600; margin-top: 2px; }
     .rep-row .amt { font-weight: 800; color: #15803d; white-space: nowrap; }
+   #print-slip { display: none; }
     #print-slip { display: none; }
+#print-slip .no-print { display: none !important; }
+@media print {
     @media print {
       @page { size: A4; margin: 0; }
       .container { display: none !important; }
