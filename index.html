@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
@@ -312,7 +312,7 @@
       s = s.replace(/\s*-\s*\d+\s*جنيه\s*$/, '');
       return { revisit, names: s.split(' + ').map(x => x.trim()).filter(Boolean) };
     }
-    function ageYearsOf(b) { const m = String(b.age || '').match(/^(\d+)\s*سنة/); return m ? Number(m[1]) : 0; }
+ match(/^(\d+)\s*سنة/); return m ? Number(m[1]) : 0; }
     function totalPrice(names, years) { return names.reduce((a, n) => a + priceFor(n, years), 0); }
     function serviceString(names, revisit, price) { return `${revisit ? 'إعادة كشف: ' : ''}${names.join(' + ')} - ${price} جنيه`; }
 
@@ -659,7 +659,7 @@
         const dept = 'عيادة القلب (د. أسماء بركات)';
         const svcName = $('n-service').value;
         const price = Math.max(0, priceFor(svcName, nAgeYears()) - disc);
-        , dept, service: serviceString([svcName], visitType === 're', price), day, time, key, referrer, discount: disc };
+        const payload = { action: 'add', name, age, phone, dept, service: serviceString([svcName], visitType === 're', price), day, time, key, referrer, discount: disc };
         let r = await jsonp(payload);
         if (!r.ok && r.error === 'slot_taken') {
           if (!confirm('الميعاد ده (أو قريب منه بأقل من 15 دقيقة) محجوز لمريض تاني. تحجز برضو؟')) return;
