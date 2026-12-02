@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root { --primary: #1b4d89; --primary-dark: #0f3057; --gold: #d4af37; --bg-light: #f4f7fb; --text-dark: #223354; --white: #ffffff; --shadow: 0 10px 30px rgba(27, 77, 137, 0.1); --radius: 16px; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
@@ -69,6 +70,7 @@
     .rep-row .sub { font-size: .8rem; color: #64748b; font-weight: 600; margin-top: 2px; }
     .rep-row .amt { font-weight: 800; color: #15803d; white-space: nowrap; }
     #print-slip { display: none; }
+    #print-slip .no-print { display: none !important; }
     @media print {
       @page { size: 100mm 150mm; margin: 0; }
       html, body { margin: 0; padding: 0; min-height: 0; background: #fff; }
@@ -188,9 +190,14 @@
       <div class="search-box hidden" id="new-done">
         <label style="text-align:center"><i class="fa-solid fa-circle-check" style="color:#15803d"></i> تم إنشاء الحجز وتأكيده</label>
         <div id="receipt" style="margin-top:12px"></div>
+
+        <button class="btn-create" id="n-send" style="margin-top:12px;background:#25d366" onclick="sendReceiptWA()"><i class="fa-brands fa-whatsapp"></i> إرسال الفاتورة صورة على الواتساب</button>
+        <div id="n-send-msg" style="font-size:.85rem;color:#0f3057;margin-top:6px;font-weight:700;text-align:center"></div>
+        <div style="font-size:.8rem;color:#64748b;margin-top:6px;font-weight:600;text-align:center">على الكمبيوتر: بتتفتح محادثة المريض والصورة منسوخة، دوس Ctrl+V وبعدين إرسال. (الفاتورة المبعوتة من غير سعر)</div>
+
         <button class="btn-create" style="margin-top:12px;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="printSlip()"><i class="fa-solid fa-print"></i> طباعة الإيصال</button>
         <div style="font-size:.8rem;color:#64748b;margin-top:6px;font-weight:600">حط ورقة 10×15 سم (4×6 بوصة) في الدرج، واختار نفس المقاس في نافذة الطباعة.</div>
-        <a id="n-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب</a>
+        <a id="n-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب (رسالة نصية)</a>
         <button class="btn-create" style="margin-top:12px" onclick="newAnother()">حجز جديد</button>
       </div>
     </div>
@@ -212,6 +219,8 @@
       <select id="e-visit" class="form-control"><option value="new">كشف جديد</option><option value="re">إعادة كشف</option></select>
       <div style="margin:12px 0 6px;font-weight:800">الخدمات (اختار واحدة أو أكتر)</div>
       <div id="e-services"></div>
+      <div style="margin:12px 0 4px;font-weight:800">رقم التليفون</div>
+      <input type="tel" id="e-phone" class="form-control" placeholder="11 رقم" maxlength="11" inputmode="numeric">
       <div style="margin:12px 0 4px;font-weight:800">محوّل من دكتور (اختياري)</div>
       <input type="text" id="e-ref" class="form-control" placeholder="اسم الدكتور">
       <div style="margin:12px 0 4px;font-weight:800">خصم / أوف بالجنيه</div>
@@ -295,6 +304,56 @@
 
     function printSlip() { window.print(); }
 
+    // ---- إرسال الفاتورة كصورة على الواتساب (من غير سعر) ----
+    let lastPhone = '';
+
+    async function receiptBlob() {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:380px;background:#fff;padding:10px';
+      host.innerHTML = $('print-slip').innerHTML;
+      document.body.appendChild(host);
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff' });
+        return await new Promise(res => canvas.toBlob(res, 'image/png'));
+      } finally { host.remove(); }
+    }
+
+    async function sendReceiptWA() {
+      const info = $('n-send-msg');
+      if (!/^\d{11}$/.test(lastPhone)) { info.textContent = 'رقم التليفون غير صحيح.'; return; }
+      if (typeof html2canvas === 'undefined') { info.textContent = 'تعذر تحميل أداة تجهيز الصورة. تأكد من الإنترنت وحدّث الصفحة.'; return; }
+      const btn = $('n-send'); btn.disabled = true; info.textContent = 'جاري تجهيز الصورة...';
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const url = `https://api.whatsapp.com/send?phone=2${lastPhone}`;
+      // نفتح التبويب فوراً عشان المتصفح ما يمنعوش
+      const w = isMobile ? null : window.open('', '_blank');
+      try {
+        const blob = await receiptBlob();
+        if (!blob) throw new Error('blob');
+        const file = new File([blob], 'receipt.png', { type: 'image/png' });
+        if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          info.textContent = 'اختار واتساب ثم رقم المريض.';
+          return;
+        }
+        let copied = false;
+        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (e) {}
+        if (!copied) {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = 'receipt.png';
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+        if (w) w.location.href = url; else window.open(url, '_blank');
+        info.textContent = copied
+          ? 'الصورة منسوخة. في محادثة الواتساب دوس Ctrl+V ثم إرسال.'
+          : 'الصورة اتحمّلت على الجهاز. في الواتساب دوس على المشبك وارفقها ثم إرسال.';
+      } catch (e) {
+        if (w) w.close();
+        info.textContent = (e && e.name === 'AbortError') ? '' : 'تعذر تجهيز الصورة، حاول مرة أخرى.';
+      } finally { btn.disabled = false; }
+    }
+
     // ---- نوع الزيارة + تعديل الحجز ----
     const SERVICES = ['كشف إيكو (Echo)', 'كشف رسم قلب (ECG)', 'كشف كامل (شامل)'];
     let visitType = 'new';
@@ -311,7 +370,6 @@
       if (revisit) s = s.replace('إعادة كشف: ', '');
       s = s.replace(/\s*-\s*\d+\s*جنيه\s*$/, '');
       return { revisit, names: s.split(' + ').map(x => x.trim()).filter(Boolean) };
-     
     }
     function ageYearsOf(b) { const m = String(b.age || '').match(/^(\d+)\s*سنة/); return m ? Number(m[1]) : 0; }
     function totalPrice(names, years) { return names.reduce((a, n) => a + priceFor(n, years), 0); }
@@ -325,6 +383,7 @@
       const { revisit, names } = parseService(b);
       $('e-title').textContent = `${b.name} — ${b.code}`;
       $('e-visit').value = revisit ? 're' : 'new';
+      $('e-phone').value = b.phone || '';
       $('e-ref').value = b.referrer || '';
       $('e-disc').value = Number(b.discount) > 0 ? b.discount : '';
       $('e-services').innerHTML = SERVICES.map(s =>
@@ -348,6 +407,8 @@
       const names = editedNames();
       if (!b) return;
       if (!names.length) { alert('اختار كشف واحد على الأقل.'); return; }
+      const phone = $('e-phone').value.trim();
+      if (!/^\d{11}$/.test(phone)) { alert('رقم التليفون لازم 11 رقم.'); return; }
       const revisit = $('e-visit').value === 're';
       const base = totalPrice(names, ageYearsOf(b));
       const dRaw = $('e-disc').value.trim();
@@ -357,10 +418,15 @@
       const referrer = $('e-ref').value.trim();
       const btn = $('e-save'); btn.disabled = true;
       try {
-        const r = await jsonp({ action: 'edit', key, code: editCode, service: serviceString(names, revisit, price), referrer, discount: disc });
+        const r = await jsonp({ action: 'edit', key, code: editCode, service: serviceString(names, revisit, price), referrer, discount: disc, phone });
         if (!r.ok) throw new Error(r.error);
         closeEdit();
-        fetchBookings();
+        await fetchBookings();
+        const nb = allBookings.find(x => x.code === b.code);
+        if (nb && String(nb.phone || '') !== phone) {
+          alert('تم حفظ باقي التعديلات، لكن رقم التليفون ماتغيرش في الشيت. لازم تحدّث ملف Code.gs عشان يقبل تعديل الرقم، وتنشر نسخة جديدة (New version).');
+        }
+        lastPhone = phone;
         if (confirm('تم حفظ التعديل. تطبع إيصال جديد؟')) {
           $('print-slip').innerHTML = compactReceipt({ code: b.code, name: b.name, age: b.age, service: names.join(' + '), price, discount: disc, dept: b.dept, day: b.day, time: b.time, visit: revisit ? 'إعادة كشف' : 'كشف جديد', note: 'إيصال معدّل. احتفظ بالكود.' });
           printSlip();
@@ -674,6 +740,8 @@
           if (u.error === 'unauthorized') { key = ''; sessionStorage.removeItem('rk'); }
           alert('الحجز اتسجل بالكود ده، لكن ماتأكدش تلقائياً لأن الرمز السري غلط. أكّده من تاب الحجوزات.');
         }
+        lastPhone = phone;
+        $('n-send-msg').textContent = '';
         $('receipt').innerHTML = receiptHTML({ code: r.code, name, age, service: svcName, price, discount: disc, dept, day, time, visit: visitType === 're' ? 'إعادة كشف' : 'كشف جديد', note: 'تم تأكيد الحجز.' });
         $('print-slip').innerHTML = compactReceipt({ code: r.code, name, age, service: svcName, price, discount: disc, dept, day, time, visit: visitType === 're' ? 'إعادة كشف' : 'كشف جديد', note: 'تم تأكيد الحجز. احتفظ بالكود.' });
         const waPhone = '2' + phone;
@@ -694,6 +762,7 @@
     function newAnother() {
       ['n-name', 'n-phone', 'n-ref', 'n-disc', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-mo', 'n-age-dd'].forEach(id => $(id).value = '');
       $('n-age-mode').value = 'years'; nAgeMode(); setVisit('new'); $('n-time-warn').style.display = 'none';
+      $('n-send-msg').textContent = '';
       $('new-done').classList.add('hidden');
       $('new-form').classList.remove('hidden');
       window.scrollTo(0, 0);
