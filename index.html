@@ -69,6 +69,8 @@
     .rep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 8px; border-right: 4px solid var(--gold); }
     .rep-row .sub { font-size: .8rem; color: #64748b; font-weight: 600; margin-top: 2px; }
     .rep-row .amt { font-weight: 800; color: #15803d; white-space: nowrap; }
+    .card-header .who { cursor: pointer; }
+    .card-header .who .hint { font-size: .75rem; color: #64748b; font-weight: 700; margin-top: 4px; }
     #print-slip { display: none; }
     #print-slip .no-print { display: none !important; }
     @media print {
@@ -233,6 +235,20 @@
     </div>
   </div>
 
+  <div id="inv-modal" class="modal hidden" onclick="if (event.target === this) closeInvoice()">
+    <div class="modal-box">
+      <div id="inv-receipt"></div>
+
+      <button class="btn-create" id="i-send" style="margin-top:12px;background:#25d366" onclick="sendReceiptWA('i')"><i class="fa-brands fa-whatsapp"></i> إرسال الفاتورة صورة على الواتساب</button>
+      <div id="i-send-msg" style="font-size:.85rem;color:#0f3057;margin-top:6px;font-weight:700;text-align:center"></div>
+      <div style="font-size:.8rem;color:#64748b;margin-top:6px;font-weight:600;text-align:center">هتفتح قايمة المشاركة والصورة جاهزة: اختار واتساب وبعدين المريض (رقمه: <b id="i-send-phone" dir="ltr"></b>). الفاتورة المبعوتة من غير سعر.</div>
+
+      <button class="btn-create" style="margin-top:12px;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="printSlip()"><i class="fa-solid fa-print"></i> طباعة الإيصال</button>
+      <a id="i-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب (رسالة نصية)</a>
+      <button class="btn-create" style="margin-top:12px;background:#e2e8f0;color:#334155" onclick="closeInvoice()">إغلاق</button>
+    </div>
+  </div>
+
   <div id="print-slip"></div>
 
   <script>
@@ -305,7 +321,7 @@
     function printSlip() { window.print(); }
 
     // ---- إرسال الفاتورة كصورة على الواتساب (من غير سعر) ----
-    let lastPhone = '', lastCode = '', receiptFile = null;
+    let lastPhone = '', lastCode = '', receiptFile = null, prepToken = 0;
 
     async function receiptBlob() {
       const host = document.createElement('div');
@@ -319,23 +335,30 @@
       } finally { host.remove(); }
     }
 
-    // الصورة بتتجهز أول ما الحجز يتعمل، عشان لما تدوس الزرار تتبعت فوراً من غير انتظار
+    // الصورة بتتجهز قبل ما تدوس الزرار، عشان تتبعت فوراً من غير انتظار.
+    // بترجّع true/false، أو undefined لو اتفتحت فاتورة تانية في الأثناء (فنتجاهل النتيجة القديمة)
     async function prepareReceiptImage() {
+      const token = ++prepToken, code = lastCode;
       receiptFile = null;
+      let file = null;
       try {
-        if (typeof html2canvas === 'undefined') return false;
-        const blob = await receiptBlob();
-        if (!blob) return false;
-        receiptFile = new File([blob], 'receipt-' + lastCode + '.png', { type: 'image/png' });
-        return true;
-      } catch (e) { return false; }
+        if (typeof html2canvas !== 'undefined') {
+          const blob = await receiptBlob();
+          if (blob) file = new File([blob], 'receipt-' + code + '.png', { type: 'image/png' });
+        }
+      } catch (e) {}
+      if (token !== prepToken) return undefined;
+      receiptFile = file;
+      return !!file;
     }
 
-    async function sendReceiptWA() {
-      const info = $('n-send-msg'), btn = $('n-send');
+    async function sendReceiptWA(p) {
+      p = p || 'n';
+      const info = $(p + '-send-msg'), btn = $(p + '-send');
       if (!receiptFile) {
         info.textContent = 'جاري تجهيز الصورة...'; btn.disabled = true;
         const ok = await prepareReceiptImage();
+        if (ok === undefined) return;
         btn.disabled = false;
         info.textContent = ok ? 'الصورة جاهزة، دوس الزرار تاني.' : 'تعذر تجهيز الصورة. تأكد من الإنترنت وحدّث الصفحة.';
         return;
@@ -357,6 +380,46 @@
       document.body.appendChild(a); a.click(); a.remove();
       window.open('https://api.whatsapp.com/send?phone=2' + lastPhone, '_blank');
       info.textContent = 'الصورة اتحمّلت على الجهاز. في محادثة الواتساب دوس على المشبك وارفقها ثم إرسال.';
+    }
+
+    // ---- فتح الفاتورة من قايمة الحجوزات ----
+    const NOTE_BY_STATUS = {
+      approved: 'تم تأكيد الحجز. احتفظ بالكود.',
+      done: 'تم تأكيد الحجز. احتفظ بالكود.',
+      pending: 'حجزك قيد المراجعة. احتفظ بالكود.',
+      rejected: 'تم تأجيل الحجز. برجاء التواصل مع العيادة.'
+    };
+
+    function showInvoice(code) {
+      const b = allBookings.find(x => x.code === code);
+      if (!b) return;
+      const { revisit, names } = parseService(b);
+      const d = { code: b.code, name: b.name, age: b.age, service: names.join(' + '), price: bPrice(b), discount: Number(b.discount) || 0, dept: b.dept, day: b.day, time: b.time, visit: revisit ? 'إعادة كشف' : 'كشف جديد' };
+      const note = NOTE_BY_STATUS[b.status] || NOTE_BY_STATUS.approved;
+      $('inv-receipt').innerHTML = receiptHTML({ ...d, note });
+      $('print-slip').innerHTML = compactReceipt({ ...d, note });
+      lastCode = b.code; lastPhone = b.phone || '';
+      $('i-send-phone').textContent = lastPhone;
+      const wa = $('i-wa'), phoneOk = /^\d{11}$/.test(lastPhone) && b.status !== 'rejected';
+      wa.classList.toggle('hidden', !phoneOk);
+      if (phoneOk) {
+        const text = `عيادة الشروق: تم حجز موعدك.\nكود الحجز: ${b.code}\nالموعد: ${b.day} الساعة ${b.time}\nاحتفظ بالكود للاستعلام عن حجزك.`;
+        wa.href = `https://api.whatsapp.com/send?phone=2${lastPhone}&text=${encodeURIComponent(text)}`;
+      }
+      const sb = $('i-send'), info = $('i-send-msg');
+      sb.disabled = true; info.textContent = 'جاري تجهيز الصورة...';
+      $('inv-modal').classList.remove('hidden');
+      prepareReceiptImage().then(ok => {
+        if (ok === undefined) return;
+        sb.disabled = false;
+        info.textContent = ok ? '' : 'تعذر تجهيز الصورة، دوس الزرار لإعادة المحاولة.';
+      });
+    }
+
+    function closeInvoice() {
+      prepToken++; receiptFile = null;
+      $('i-send').disabled = false; $('i-send-msg').textContent = '';
+      $('inv-modal').classList.add('hidden');
     }
 
     // ---- نوع الزيارة + تعديل الحجز ----
@@ -500,7 +563,7 @@
         return `
         <div class="card">
           <div class="card-header">
-            <div><div class="patient-name">${esc(b.name) || 'بدون اسم'}</div><span class="code-tag">${c}</span></div>
+            <div class="who" onclick="showInvoice('${c}')"><div class="patient-name">${esc(b.name) || 'بدون اسم'}</div><span class="code-tag">${c}</span><div class="hint"><i class="fa-solid fa-receipt"></i> اضغط لعرض الفاتورة</div></div>
             ${BADGES[b.status] || ''}
           </div>
           <div class="card-body">
@@ -751,7 +814,7 @@
         $('print-slip').innerHTML = compactReceipt({ code: r.code, name, age, service: svcName, price, discount: disc, dept, day, time, visit: visitType === 're' ? 'إعادة كشف' : 'كشف جديد', note: 'تم تأكيد الحجز. احتفظ بالكود.' });
         lastCode = r.code; $('n-send-phone').textContent = phone;
         { const sb = $('n-send'); sb.disabled = true; $('n-send-msg').textContent = 'جاري تجهيز الصورة...';
-          prepareReceiptImage().then(ok => { sb.disabled = false; $('n-send-msg').textContent = ok ? '' : 'تعذر تجهيز الصورة، دوس الزرار لإعادة المحاولة.'; }); }
+          prepareReceiptImage().then(ok => { if (ok === undefined) return; sb.disabled = false; $('n-send-msg').textContent = ok ? '' : 'تعذر تجهيز الصورة، دوس الزرار لإعادة المحاولة.'; }); }
         const waPhone = '2' + phone;
         const text = `عيادة الشروق: تم حجز موعدك.\nكود الحجز: ${r.code}\nالموعد: ${day} الساعة ${time}\nاحتفظ بالكود للاستعلام عن حجزك.`;
         $('n-wa').href = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(text)}`;
@@ -770,7 +833,7 @@
     function newAnother() {
       ['n-name', 'n-phone', 'n-ref', 'n-disc', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-mo', 'n-age-dd'].forEach(id => $(id).value = '');
       $('n-age-mode').value = 'years'; nAgeMode(); setVisit('new'); $('n-time-warn').style.display = 'none';
-      $('n-send-msg').textContent = ''; receiptFile = null;
+      $('n-send-msg').textContent = ''; receiptFile = null; prepToken++;
       $('new-done').classList.add('hidden');
       $('new-form').classList.remove('hidden');
       window.scrollTo(0, 0);
