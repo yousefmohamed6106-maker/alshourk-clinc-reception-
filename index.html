@@ -307,14 +307,22 @@
     }
 
 
+    // ---- اللوجو والعنوان (بيظهروا في كل الفواتير) ----
+    const LOGO_URL = '/icon-192.png'; // غيّره لمسار صورة لوجو العيادة (مثال: '/logo.png')
+    const CLINIC_ADDRESS = 'الرياض شرطة، شارع السوق شرطة، بجوار صيدلية دكتور محمود ياسين';
+    const logoImg = size => `<div style="text-align:center;margin-bottom:6px"><img src="${LOGO_URL}" alt="لوجو العيادة" style="height:${size}px;width:auto;max-width:100%;object-fit:contain" onerror="this.style.display='none'"></div>`;
+    const addressBlock = size => `<div style="text-align:center;font-size:${size}px;font-weight:700;margin-top:10px;padding-top:8px;border-top:1px solid #999;line-height:1.6"><span style="font-weight:800">العنوان:</span> ${CLINIC_ADDRESS}</div>`;
+
     // ---- طباعة إيصال صغير (10 إيصالات في ورقة A4) ----
     function compactReceipt(d) {
       const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px dashed #888;font-size:13px;line-height:1.5"><span>${k}</span><b style="text-align:left;word-break:break-word">${esc(v)}</b></div>`;
       return `<div style="border:2px dashed #000;padding:10px;font-family:Tajawal,sans-serif;direction:rtl;color:#000;background:#fff">
+        ${logoImg(60)}
         <div style="text-align:center;font-weight:800;font-size:17px">عيادة الشروق — إيصال حجز</div>
         <div style="text-align:center;font-weight:800;font-size:26px;letter-spacing:3px;direction:ltr;margin:8px 0;border:2px solid #000;border-radius:6px;padding:4px">${esc(d.code)}</div>
         ${row('الاسم', d.name)}${row('السن', d.age)}${d.visit ? row('الزيارة', d.visit) : ''}${row('الكشف', d.service)}${row('الموعد', d.day + ' - ' + d.time)}
         <div style="text-align:center;font-size:11px;margin-top:8px">${esc(d.note)}</div>
+        ${addressBlock(11)}
       </div>`;
     }
 
@@ -330,6 +338,7 @@
       document.body.appendChild(host);
       try {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
         const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff' });
         return await new Promise(res => canvas.toBlob(res, 'image/png'));
       } finally { host.remove(); }
@@ -678,12 +687,14 @@
       const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #e2e8f0"><span style="color:#64748b;font-weight:700">${k}</span><span style="font-weight:800;text-align:left">${esc(v)}</span></div>`;
       return `<div style="border:2px solid #1b4d89;border-radius:14px;padding:16px;background:#fff">
         <div style="text-align:center;border-bottom:2px solid #d4af37;padding-bottom:10px;margin-bottom:6px">
+          ${logoImg(70)}
           <div style="font-size:1.25rem;font-weight:800;color:#0f3057">عيادة الشروق</div>
           <div style="font-size:.85rem;color:#64748b;font-weight:700">للرعاية الطبية الشاملة — إيصال حجز</div>
         </div>
         <div style="text-align:center;font-size:1.7rem;font-weight:800;letter-spacing:2px;direction:ltr;color:#0f3057;padding:8px 0;background:#fffbea;border:2px dashed #d4af37;border-radius:10px;margin:8px 0">${esc(d.code)}</div>
         ${row('اسم المريض', d.name)}${row('السن', d.age)}${d.visit ? row('نوع الزيارة', d.visit) : ''}${row('نوع الكشف', d.service)}${d.discount > 0 ? row('خصم', d.discount + ' جنيه') : ''}${row('سعر الكشف', d.price + ' جنيه')}${row('الموعد', d.day + ' - الساعة ' + d.time)}${row('العيادة', d.dept)}
         <div style="text-align:center;font-size:.8rem;color:#64748b;margin-top:10px;font-weight:600">${esc(d.note)}</div>
+        ${addressBlock(13)}
       </div>`;
     }
 
