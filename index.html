@@ -11,6 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
   <style>
     :root { --primary: #1b4d89; --primary-dark: #0f3057; --gold: #d4af37; --bg-light: #f4f7fb; --text-dark: #223354; --white: #ffffff; --shadow: 0 10px 30px rgba(27, 77, 137, 0.1); --radius: 16px; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
@@ -71,6 +73,18 @@
     .rep-row .amt { font-weight: 800; color: #15803d; white-space: nowrap; }
     .card-header .who { cursor: pointer; }
     .card-header .who .hint { font-size: .75rem; color: #64748b; font-weight: 700; margin-top: 4px; }
+    .btn-files { background: #ede9fe; color: #6d28d9; }
+    .f-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .f-tile { background: #f8fafc; border: 1.5px solid #e1e8f0; border-radius: 12px; overflow: hidden; }
+    .f-thumb { height: 130px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #64748b; background: #eef2f7; cursor: pointer; }
+    .f-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .f-meta { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: .75rem; font-weight: 700; color: #64748b; }
+    .f-del { border: none; background: #fee2e2; color: #b91c1c; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+    #f-modal-body label { font-weight: 800; color: var(--primary-dark); display: block; margin-bottom: 8px; }
+    .scan-video-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: 10px; }
+    .scan-video-wrap video { width: 100%; display: block; max-height: 320px; object-fit: cover; }
+    .scan-frame { position: absolute; inset: 18%; border: 3px solid var(--gold); border-radius: 14px; pointer-events: none; }
+    .tabs.main-tabs .tab { font-size: .9rem; padding: 12px 2px; }
     #print-slip { display: none; }
     #print-slip .no-print { display: none !important; }
     @media print {
@@ -89,9 +103,10 @@
       <p>عيادة الشروق للرعاية الطبية الشاملة</p>
     </div>
 
-    <div class="tabs">
+    <div class="tabs main-tabs">
       <button class="tab active" id="tab-list" onclick="setView('list')"><i class="fa-solid fa-list"></i> الحجوزات</button>
       <button class="tab" id="tab-new" onclick="setView('new')"><i class="fa-solid fa-plus"></i> حجز جديد</button>
+      <button class="tab" id="tab-scan" onclick="setView('scan')"><i class="fa-solid fa-qrcode"></i> مسح QR</button>
       <button class="tab" id="tab-report" onclick="setView('report')"><i class="fa-solid fa-chart-column"></i> التقارير</button>
     </div>
 
@@ -214,6 +229,25 @@
       </div>
     </div>
 
+    <div id="view-scan" class="hidden">
+      <div class="search-box">
+        <label><i class="fa-solid fa-qrcode"></i> مسح كود الروشتة أو لصق الكود</label>
+        <div id="s-video-wrap" class="scan-video-wrap hidden">
+          <video id="s-video" playsinline muted></video>
+          <div class="scan-frame"></div>
+        </div>
+        <button class="btn-create" id="s-start" onclick="startScan()"><i class="fa-solid fa-camera"></i> افتح الكاميرا وامسح الكود</button>
+        <button class="btn-create hidden" id="s-stop" style="background:#e2e8f0;color:#334155;margin-top:8px" onclick="stopScan()">إيقاف الكاميرا</button>
+        <div style="margin:14px 0 6px;font-weight:800;color:var(--primary-dark)">أو الصق الكود هنا:</div>
+        <div class="search-row">
+          <input type="text" id="s-code" class="search-input" style="direction:ltr;text-align:left" placeholder="SH-7K4M2Q" onkeydown="if(event.key==='Enter')lookupCode(this.value)">
+          <button class="btn-search" onclick="lookupCode($('s-code').value)"><i class="fa-solid fa-search"></i> عرض</button>
+        </div>
+        <div id="s-msg" style="font-size:.85rem;color:#0f3057;margin-top:8px;font-weight:700"></div>
+      </div>
+      <div id="s-result"></div>
+    </div>
+
     <div id="view-report" class="hidden">
       <div class="tabs" style="margin-bottom:12px">
         <button class="tab active" id="r-today" onclick="setRange('today')">اليوم</button>
@@ -256,6 +290,23 @@
       <button class="btn-create" style="margin-top:12px;background:#fff;color:var(--primary);border:2px solid var(--primary)" onclick="printSlip()"><i class="fa-solid fa-print"></i> طباعة الإيصال</button>
       <a id="i-wa" class="btn-wa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> إرسال الكود للمريض على الواتساب (رسالة نصية)</a>
       <button class="btn-create" style="margin-top:12px;background:#e2e8f0;color:#334155" onclick="closeInvoice()">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="files-modal" class="modal hidden" onclick="if (event.target === this) closeFiles()">
+    <div class="modal-box">
+      <div style="font-weight:800;color:var(--primary-dark);font-size:1.1rem;margin-bottom:12px" id="f-modal-title"></div>
+      <div id="f-modal-body"></div>
+      <button class="btn-create" style="margin-top:12px;background:#e2e8f0;color:#334155" onclick="closeFiles()">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="view-modal" class="modal hidden" style="z-index:60" onclick="if (event.target === this) closeViewer()">
+    <div class="modal-box" style="max-width:720px;padding:10px">
+      <img id="vw-img" alt="" style="width:100%;display:none;border-radius:8px">
+      <iframe id="vw-pdf" style="width:100%;height:70vh;border:0;display:none"></iframe>
+      <a id="vw-open" class="btn-wa hidden" target="_blank" rel="noopener" style="background:#1d4ed8">فتح الـ PDF في تبويب جديد</a>
+      <button class="btn-create" style="margin-top:10px;background:#e2e8f0;color:#334155" onclick="closeViewer()">إغلاق</button>
     </div>
   </div>
 
@@ -332,6 +383,7 @@
         <div style="text-align:center;font-weight:800;font-size:26px;letter-spacing:3px;direction:ltr;margin:8px 0;border:2px solid #000;border-radius:6px;padding:4px">${esc(d.code)}</div>
         ${row('الاسم', d.name)}${row('السن', d.age)}${d.visit ? row('الزيارة', d.visit) : ''}${row('الكشف', d.service)}${row('الموعد', d.day + ' - ' + d.time)}
         <div style="text-align:center;font-size:11px;margin-top:8px">${esc(d.note)}</div>
+        ${qrBlock(d.code, 90)}
         ${addressBlock(11)}
       </div>`;
     }
@@ -597,6 +649,7 @@
           <input type="text" id="${nid}" class="note-input" placeholder="اكتب ملاحظة أو موعد بديل للمريض (مثال: تعال الساعة 7)" value="${esc(note)}">
           <div class="actions">
             ${remindLink(b)}
+            <button class="btn btn-files" onclick="openFiles('${c}')"><i class="fa-solid fa-file-medical"></i> التقارير والأشعة</button>
             <button class="btn btn-edit" onclick="openEdit('${c}')"><i class="fa-solid fa-pen"></i> تعديل</button>
             <button class="btn btn-done" onclick="updateStatus('${c}', 'done')"><i class="fa-solid fa-money-bill-wave"></i> تم الكشف والدفع</button>
             <button class="btn btn-approve" onclick="updateStatus('${c}', 'approved')"><i class="fa-solid fa-check"></i> قبول الموعد</button>
@@ -709,6 +762,7 @@
         <div style="text-align:center;font-size:1.7rem;font-weight:800;letter-spacing:2px;direction:ltr;color:#0f3057;padding:8px 0;background:#fffbea;border:2px dashed #d4af37;border-radius:10px;margin:8px 0">${esc(d.code)}</div>
         ${row('اسم المريض', d.name)}${row('السن', d.age)}${d.visit ? row('نوع الزيارة', d.visit) : ''}${row('نوع الكشف', d.service)}${d.discount > 0 ? row('خصم', d.discount + ' جنيه') : ''}${row('سعر الكشف', d.price + ' جنيه')}${row('الموعد', d.day + ' - الساعة ' + d.time)}${row('العيادة', d.dept)}
         <div style="text-align:center;font-size:.8rem;color:#64748b;margin-top:10px;font-weight:600">${esc(d.note)}</div>
+        ${qrBlock(d.code, 110)}
         ${addressBlock(13)}
       </div>`;
     }
@@ -716,10 +770,13 @@
     function setView(v) {
       $('view-list').classList.toggle('hidden', v !== 'list');
       $('view-new').classList.toggle('hidden', v !== 'new');
+      $('view-scan').classList.toggle('hidden', v !== 'scan');
       $('view-report').classList.toggle('hidden', v !== 'report');
       $('tab-list').classList.toggle('active', v === 'list');
       $('tab-new').classList.toggle('active', v === 'new');
+      $('tab-scan').classList.toggle('active', v === 'scan');
       $('tab-report').classList.toggle('active', v === 'report');
+      if (v !== 'scan') stopScan();
       if (v === 'report') renderReport();
       if (v === 'new' && !$('n-yy').value) {
         const d = new Date();
@@ -875,6 +932,277 @@
       $('new-done').classList.add('hidden');
       $('new-form').classList.remove('hidden');
       window.scrollTo(0, 0);
+    }
+
+    // ===== QR كود على الروشتة =====
+    // الـ QR فيه كود الحجز بس (مثال: SH-7K4M2Q)، والبيانات نفسها بتتعرض من لوحة الريسبشن بعد الرمز السري
+    const qrCache = {};
+    function qrDataURL(text) {
+      if (qrCache[text]) return qrCache[text];
+      if (typeof QRCode === 'undefined') return '';
+      try {
+        const tmp = document.createElement('div');
+        tmp.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(tmp);
+        new QRCode(tmp, { text: String(text), width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+        const cv = tmp.querySelector('canvas');
+        const url = cv ? cv.toDataURL('image/png') : '';
+        tmp.remove();
+        return (qrCache[text] = url);
+      } catch (e) { return ''; }
+    }
+    function qrBlock(code, size) {
+      const u = qrDataURL(code);
+      return u ? `<div style="text-align:center;margin-top:10px"><img src="${u}" alt="QR" style="width:${size}px;height:${size}px"><div style="font-size:11px;font-weight:700;margin-top:2px;color:#000">امسح الكود لعرض بيانات الحجز</div></div>` : '';
+    }
+
+    // ===== تاب مسح QR =====
+    let scanStream = null, scanTimer = 0, scanning = false;
+
+    async function startScan() {
+      const info = $('s-msg');
+      if (typeof jsQR === 'undefined') { info.textContent = 'مكتبة قراءة الكود ماتحمّلتش. تأكد من الإنترنت أو الصق الكود يدوي.'; return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { info.textContent = 'الكاميرا مش متاحة على المتصفح ده. الصق الكود في الخانة.'; return; }
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const v = $('s-video');
+        v.srcObject = scanStream;
+        await v.play();
+        $('s-video-wrap').classList.remove('hidden');
+        $('s-start').classList.add('hidden');
+        $('s-stop').classList.remove('hidden');
+        info.textContent = 'وجّه الكاميرا على الكود...';
+        scanning = true;
+        scanLoop();
+      } catch (e) {
+        info.textContent = 'تعذر فتح الكاميرا. اسمح للمتصفح باستخدامها أو الصق الكود يدوي.';
+      }
+    }
+
+    function scanLoop() {
+      if (!scanning) return;
+      const v = $('s-video');
+      if (v.readyState >= 2 && v.videoWidth) {
+        const c = scanLoop.c || (scanLoop.c = document.createElement('canvas'));
+        const w = Math.min(640, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(v, 0, 0, w, h);
+        const res = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+        if (res && res.data) { stopScan(); lookupCode(res.data); return; }
+      }
+      scanTimer = setTimeout(scanLoop, 200);
+    }
+
+    function stopScan() {
+      scanning = false; clearTimeout(scanTimer);
+      if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+      const v = $('s-video'); if (v) v.srcObject = null;
+      $('s-video-wrap').classList.add('hidden');
+      $('s-stop').classList.add('hidden');
+      $('s-start').classList.remove('hidden');
+    }
+
+    async function lookupCode(raw) {
+      const m = String(raw || '').match(/SH-[A-Za-z0-9]+/i);
+      const code = (m ? m[0] : String(raw || '').trim()).toUpperCase();
+      const info = $('s-msg'), out = $('s-result');
+      if (!code) { info.textContent = 'امسح أو الصق كود الحجز.'; return; }
+      $('s-code').value = code;
+      info.textContent = 'جاري البحث...';
+      const find = () => allBookings.find(x => String(x.code || '').toUpperCase() === code);
+      let b = find();
+      if (!b) { await fetchBookings(); b = find(); }
+      info.textContent = '';
+      if (!b) { out.innerHTML = `<div class="empty-msg">مفيش حجز بالكود ده: <span dir="ltr">${esc(code)}</span></div>`; return; }
+      const { revisit, names } = parseService(b);
+      const c = esc(b.code);
+      out.innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <div><div class="patient-name">${esc(b.name) || 'بدون اسم'}</div><span class="code-tag">${c}</span></div>
+            ${BADGES[b.status] || ''}
+          </div>
+          <div class="card-body">
+            <div class="info-item"><i class="fa-solid fa-phone"></i> ${esc(b.phone) || '-'}</div>
+            <div class="info-item"><i class="fa-solid fa-cake-candles"></i> ${esc(b.age) || '-'}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-clock"></i> ${esc(b.day)} - ${esc(b.time)}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-user-doctor"></i> ${esc(b.dept) || '-'}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-notes-medical"></i> ${revisit ? 'إعادة كشف' : 'كشف جديد'}: ${esc(names.join(' + ')) || '-'}</div>
+            <div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-money-bill-wave"></i> السعر: ${bPrice(b)} جنيه</div>
+            ${Number(b.discount) > 0 ? `<div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-tag"></i> خصم: ${esc(b.discount)} جنيه</div>` : ''}
+            ${b.referrer ? `<div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-handshake"></i> محوّل من: ${esc(b.referrer)}</div>` : ''}
+            ${b.note ? `<div class="info-item" style="grid-column: span 2"><i class="fa-solid fa-comment-medical"></i> ملاحظة: ${esc(b.note)}</div>` : ''}
+          </div>
+          <div class="actions">
+            <button class="btn btn-done" onclick="showInvoice('${c}')"><i class="fa-solid fa-receipt"></i> عرض الفاتورة</button>
+          </div>
+        </div>
+        <div class="search-box" id="s-files"></div>`;
+      mountFiles($('s-files'), b.code);
+    }
+
+    // ===== تقارير وأشعة الحالة (بتتخزن على Google Drive) =====
+    async function scriptPost(payload) {
+      const res = await fetch(scriptURL, { method: 'POST', body: JSON.stringify(payload), credentials: 'omit', redirect: 'follow' });
+      return await res.json();
+    }
+    const FILE_ERR = {
+      unauthorized: 'الرمز السري غلط.',
+      notfound: 'الحجز أو الملف مش موجود.',
+      toolarge: 'الملف كبير (الحد الأقصى 8 ميجا).',
+      invalid: 'نوع الملف غير مدعوم (صور أو PDF بس).',
+      unknown: 'السيرفر مش عارف الأمر. لازم تنشر نسخة Code.gs الجديدة (New version).'
+    };
+    const fileErr = e => FILE_ERR[e] || e || 'خطأ غير معروف';
+    const readB64 = blob => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.onerror = () => rej(new Error('read'));
+      r.readAsDataURL(blob);
+    });
+    // تصغير الصورة قبل الرفع (أقصى 1800 بكسل) عشان ترفع بسرعة
+    function shrinkImage(file, maxSide = 1800, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(b => b ? resolve(b) : reject(new Error('invalid')), 'image/jpeg', quality);
+        };
+        im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('invalid')); };
+        im.src = url;
+      });
+    }
+
+    const fileCache = {};
+    async function fileURL(code, f) {
+      if (fileCache[f.id]) return fileCache[f.id];
+      const r = await jsonp({ action: 'getfile', key, code, id: f.id });
+      if (!r.ok) throw new Error(r.error);
+      const bin = atob(r.data), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return (fileCache[f.id] = URL.createObjectURL(new Blob([arr], { type: r.mime })));
+    }
+
+    function openViewer(url, mime) {
+      const isPdf = mime === 'application/pdf';
+      $('vw-img').style.display = isPdf ? 'none' : 'block';
+      $('vw-pdf').style.display = isPdf ? 'block' : 'none';
+      $('vw-open').classList.toggle('hidden', !isPdf);
+      if (isPdf) { $('vw-pdf').src = url; $('vw-open').href = url; } else { $('vw-img').src = url; }
+      $('view-modal').classList.remove('hidden');
+    }
+    function closeViewer() {
+      $('view-modal').classList.add('hidden');
+      $('vw-pdf').src = 'about:blank';
+      $('vw-img').removeAttribute('src');
+    }
+
+    function openFiles(code) {
+      const b = allBookings.find(x => x.code === code);
+      if (!b) return;
+      $('f-modal-title').textContent = `${b.name} — ${b.code}`;
+      mountFiles($('f-modal-body'), code);
+      $('files-modal').classList.remove('hidden');
+    }
+    function closeFiles() {
+      $('files-modal').classList.add('hidden');
+      $('f-modal-body').dataset.tok = '';
+      $('f-modal-body').innerHTML = '';
+    }
+
+    function mountFiles(box, code) {
+      const tok = String(Date.now() + Math.random());
+      box.dataset.tok = tok;
+      const alive = () => box.dataset.tok === tok;
+      box.innerHTML = `
+        <label><i class="fa-solid fa-file-medical"></i> التقارير والأشعة</label>
+        <div class="row" style="margin:0 0 8px">
+          <button type="button" class="btn-create f-cam-btn" style="padding:12px;font-size:1rem"><i class="fa-solid fa-camera"></i> تصوير</button>
+          <button type="button" class="btn-create f-pick-btn" style="padding:12px;font-size:1rem;background:#fff;color:var(--primary);border:2px solid var(--primary)"><i class="fa-solid fa-upload"></i> رفع صورة / PDF</button>
+        </div>
+        <input type="file" class="f-cam hidden" accept="image/*" capture="environment">
+        <input type="file" class="f-pick hidden" accept="image/*,application/pdf" multiple>
+        <div class="f-msg" style="font-size:.85rem;color:#0f3057;font-weight:700;margin-bottom:8px"></div>
+        <div class="f-grid"></div>`;
+      const q = s => box.querySelector(s);
+      const msgEl = q('.f-msg'), grid = q('.f-grid');
+      const emptyMsg = 'مفيش ملفات لسه. دوس تصوير أو رفع.';
+
+      async function refresh() {
+        msgEl.textContent = 'جاري تحميل الملفات...';
+        let r;
+        try { r = await jsonp({ action: 'files', key, code }); }
+        catch (e) { if (alive()) msgEl.textContent = 'تعذر الاتصال بالسيرفر.'; return; }
+        if (!alive()) return;
+        if (!r.ok) { msgEl.textContent = fileErr(r.error); return; }
+        const files = r.files || [];
+        msgEl.textContent = files.length ? '' : emptyMsg;
+        grid.innerHTML = files.map(f => {
+          const d = new Date(f.t), when = `${d.getDate()}/${d.getMonth() + 1} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          return `<div class="f-tile"><div class="f-thumb">${f.mime === 'application/pdf' ? '<i class="fa-solid fa-file-pdf"></i>' : '<i class="fa-solid fa-spinner fa-spin"></i>'}</div><div class="f-meta"><span>${when}</span><button type="button" class="f-del" title="حذف"><i class="fa-solid fa-trash"></i></button></div></div>`;
+        }).join('');
+        const tiles = [...grid.children];
+        files.forEach((f, i) => {
+          const tile = tiles[i];
+          tile.querySelector('.f-del').onclick = async () => {
+            if (!confirm('تمسح الملف ده نهائياً؟')) return;
+            try {
+              const x = await jsonp({ action: 'delfile', key, code, id: f.id });
+              if (!x.ok) throw new Error(x.error);
+              tile.remove(); delete fileCache[f.id];
+              if (alive() && !grid.children.length) msgEl.textContent = emptyMsg;
+            } catch (e) { alert('تعذر المسح: ' + fileErr(e.message)); }
+          };
+          tile.querySelector('.f-thumb').onclick = async () => {
+            try { openViewer(await fileURL(code, f), f.mime); } catch (e) { alert('تعذر فتح الملف.'); }
+          };
+        });
+        // الصور بتتحمل واحدة واحدة
+        for (let i = 0; i < files.length; i++) {
+          if (files[i].mime === 'application/pdf') continue;
+          if (!alive()) return;
+          const th = tiles[i].querySelector('.f-thumb');
+          try { const url = await fileURL(code, files[i]); th.innerHTML = `<img src="${url}" alt="">`; }
+          catch (e) { th.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>'; }
+        }
+      }
+
+      async function upload(list) {
+        for (let i = 0; i < list.length; i++) {
+          const f = list[i];
+          msgEl.textContent = `جاري رفع ${i + 1} من ${list.length}...`;
+          try {
+            let mime, data;
+            if (f.type === 'application/pdf') {
+              if (f.size > 8 * 1024 * 1024) throw new Error('toolarge');
+              mime = f.type; data = await readB64(f);
+            } else if ((f.type || '').startsWith('image/')) {
+              mime = 'image/jpeg'; data = await readB64(await shrinkImage(f));
+            } else throw new Error('invalid');
+            const r = await scriptPost({ action: 'upload', key, code, mime, data });
+            if (!r.ok) throw new Error(r.error);
+          } catch (e) {
+            const err = `تعذر رفع الملف ${i + 1}: ` + fileErr(e.message === 'Failed to fetch' ? 'تأكد من الإنترنت وحاول تاني.' : e.message);
+            await refresh();
+            if (alive()) msgEl.textContent = err;
+            return;
+          }
+        }
+        await refresh();
+      }
+
+      q('.f-cam-btn').onclick = () => q('.f-cam').click();
+      q('.f-pick-btn').onclick = () => q('.f-pick').click();
+      ['.f-cam', '.f-pick'].forEach(s => {
+        const inp = q(s);
+        inp.onchange = () => { const list = [...inp.files]; inp.value = ''; if (list.length) upload(list); };
+      });
+      refresh();
     }
 
     fetchBookings();
