@@ -11,8 +11,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
   <style>
     :root { --primary: #1b4d89; --primary-dark: #0f3057; --gold: #d4af37; --bg-light: #f4f7fb; --text-dark: #223354; --white: #ffffff; --shadow: 0 10px 30px rgba(27, 77, 137, 0.1); --radius: 16px; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
@@ -956,13 +954,47 @@
       return u ? `<div style="text-align:center;margin-top:10px"><img src="${u}" alt="QR" style="width:${size}px;height:${size}px"><div style="font-size:11px;font-weight:700;margin-top:2px;color:#000">امسح الكود لعرض بيانات الحجز</div></div>` : '';
     }
 
+    // ===== تحميل المكتبات (أكتر من مصدر احتياطي) =====
+    function loadScript(urls) {
+      return new Promise((resolve, reject) => {
+        let i = 0;
+        const next = () => {
+          if (i >= urls.length) return reject(new Error('load'));
+          const el = document.createElement('script');
+          el.src = urls[i++];
+          el.onload = () => resolve();
+          el.onerror = () => { el.remove(); next(); };
+          document.head.appendChild(el);
+        };
+        next();
+      });
+    }
+    const QRCODE_URLS = [
+      'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+      'https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js'
+    ];
+    const JSQR_URLS = [
+      'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+      'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'
+    ];
+    if (typeof QRCode === 'undefined') loadScript(QRCODE_URLS).catch(() => {});
+
     // ===== تاب مسح QR =====
-    let scanStream = null, scanTimer = 0, scanning = false;
+    let scanStream = null, scanTimer = 0, scanning = false, scanDetector = null;
 
     async function startScan() {
       const info = $('s-msg');
-      if (typeof jsQR === 'undefined') { info.textContent = 'مكتبة قراءة الكود ماتحمّلتش. تأكد من الإنترنت أو الصق الكود يدوي.'; return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { info.textContent = 'الكاميرا مش متاحة على المتصفح ده. الصق الكود في الخانة.'; return; }
+      // قارئ المتصفح الأصلي (أسرع وبيشتغل من غير مكتبات) وإلا نستخدم jsQR
+      scanDetector = null;
+      if ('BarcodeDetector' in window) { try { scanDetector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { scanDetector = null; } }
+      if (!scanDetector && typeof jsQR === 'undefined') {
+        info.textContent = 'جاري تحميل مكتبة القراءة...';
+        try { await loadScript(JSQR_URLS); }
+        catch (e) { info.textContent = 'مكتبة قراءة الكود ماتحمّلتش. تأكد من الإنترنت أو الصق الكود يدوي.'; return; }
+      }
       try {
         scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         const v = $('s-video');
@@ -979,18 +1011,28 @@
       }
     }
 
-    function scanLoop() {
+    async function scanLoop() {
       if (!scanning) return;
       const v = $('s-video');
-      if (v.readyState >= 2 && v.videoWidth) {
-        const c = scanLoop.c || (scanLoop.c = document.createElement('canvas'));
-        const w = Math.min(640, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(v, 0, 0, w, h);
-        const res = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
-        if (res && res.data) { stopScan(); lookupCode(res.data); return; }
-      }
+      let found = '';
+      try {
+        if (v.readyState >= 2 && v.videoWidth) {
+          if (scanDetector) {
+            const codes = await scanDetector.detect(v);
+            if (codes && codes.length) found = codes[0].rawValue || '';
+          } else if (typeof jsQR !== 'undefined') {
+            const c = scanLoop.c || (scanLoop.c = document.createElement('canvas'));
+            const w = Math.min(640, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(v, 0, 0, w, h);
+            const res = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+            if (res && res.data) found = res.data;
+          }
+        }
+      } catch (e) {}
+      if (!scanning) return;
+      if (found) { stopScan(); lookupCode(found); return; }
       scanTimer = setTimeout(scanLoop, 200);
     }
 
@@ -1052,9 +1094,15 @@
       notfound: 'الحجز أو الملف مش موجود.',
       toolarge: 'الملف كبير (الحد الأقصى 8 ميجا).',
       invalid: 'نوع الملف غير مدعوم (صور أو PDF بس).',
-      unknown: 'السيرفر مش عارف الأمر. لازم تنشر نسخة Code.gs الجديدة (New version).'
+      unknown: 'السيرفر مش عارف الأمر. لازم تنشر نسخة Code.gs الجديدة (New version).',
+      drive_auth: 'السيرفر لسه معندوش صلاحية Drive. شغّل دالة authorizeDrive من محرر Apps Script ووافق على الصلاحية، وبعدها اعمل Deploy > Manage deployments > New version.'
     };
-    const fileErr = e => FILE_ERR[e] || e || 'خطأ غير معروف';
+    const fileErr = e => {
+      const t = String(e || '');
+      if (FILE_ERR[t]) return FILE_ERR[t];
+      if (/DriveApp|auth\/drive|drive_auth|إذن|permission|authorization/i.test(t)) return 'السيرفر لسه معندوش صلاحية Drive. شغّل دالة authorizeDrive من محرر Apps Script ووافق على الصلاحية، وبعدها اعمل Deploy > Manage deployments > New version.';
+      return t || 'خطأ غير معروف';
+    };
     const readB64 = blob => new Promise((res, rej) => {
       const r = new FileReader();
       r.onload = () => res(String(r.result).split(',')[1]);
