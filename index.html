@@ -140,11 +140,21 @@
           <label>السن</label>
           <select id="n-age-mode" class="form-control" onchange="nAgeMode()">
             <option value="years">بالسنوات (من سنة فأكثر)</option>
+            <option value="yearsmonths">بالسنوات والأشهر</option>
+            <option value="yearsdays">بالسنوات والأيام</option>
             <option value="months">بالشهور والأيام (رضيع / أقل من سنة)</option>
             <option value="monthsonly">بالشهور فقط (رضيع)</option>
             <option value="days">بالأيام فقط (حديث الولادة)</option>
           </select>
           <div id="n-age-years" class="row"><input type="number" id="n-age-y" class="form-control" placeholder="عدد السنوات (مثال: 7)" inputmode="numeric"></div>
+          <div id="n-age-yearsmonths" class="row hidden">
+            <input type="number" id="n-age-ym-y" class="form-control" placeholder="سنين (مثال: 3)" inputmode="numeric">
+            <input type="number" id="n-age-ym-m" class="form-control" placeholder="شهور (مثال: 5)" inputmode="numeric">
+          </div>
+          <div id="n-age-yearsdays" class="row hidden">
+            <input type="number" id="n-age-yd-y" class="form-control" placeholder="سنين (مثال: 2)" inputmode="numeric">
+            <input type="number" id="n-age-yd-d" class="form-control" placeholder="أيام (مثال: 12)" inputmode="numeric">
+          </div>
           <div id="n-age-months" class="row hidden">
             <input type="number" id="n-age-m" class="form-control" placeholder="شهور (مثال: 2)" inputmode="numeric">
             <input type="number" id="n-age-d" class="form-control" placeholder="أيام (مثال: 17)" inputmode="numeric">
@@ -667,7 +677,12 @@
       return 450;
     }
     function nAgeYears() {
-      if ($('n-age-mode').value !== 'years') return nGetAge() ? 0 : null; // أقل من سنة
+      const mode = $('n-age-mode').value;
+      if (mode === 'yearsmonths' || mode === 'yearsdays') {
+        const y = Number($(mode === 'yearsmonths' ? 'n-age-ym-y' : 'n-age-yd-y').value);
+        return (Number.isInteger(y) && y >= 1 && y <= 120) ? y : null;
+      }
+      if (mode !== 'years') return nGetAge() ? 0 : null; // أقل من سنة
       const y = Number($('n-age-y').value);
       return (Number.isInteger(y) && y >= 1 && y <= 120) ? y : null;
     }
@@ -715,6 +730,8 @@
     function nAgeMode() {
       const m = $('n-age-mode').value;
       $('n-age-years').classList.toggle('hidden', m !== 'years');
+      $('n-age-yearsmonths').classList.toggle('hidden', m !== 'yearsmonths');
+      $('n-age-yearsdays').classList.toggle('hidden', m !== 'yearsdays');
       $('n-age-months').classList.toggle('hidden', m !== 'months');
       $('n-age-monthsonly').classList.toggle('hidden', m !== 'monthsonly');
       $('n-age-days').classList.toggle('hidden', m !== 'days');
@@ -726,6 +743,16 @@
       if (mode === 'years') {
         const y = n('n-age-y');
         return (Number.isInteger(y) && y >= 1 && y <= 120) ? `${y} سنة` : null;
+      }
+      if (mode === 'yearsmonths') {
+        const y = n('n-age-ym-y'), m = n('n-age-ym-m');
+        if (!Number.isInteger(y) || !Number.isInteger(m) || y < 1 || y > 120 || m < 1 || m > 11) return null;
+        return `${y} سنة و${m} شهر`;
+      }
+      if (mode === 'yearsdays') {
+        const y = n('n-age-yd-y'), d = n('n-age-yd-d');
+        if (!Number.isInteger(y) || !Number.isInteger(d) || y < 1 || y > 120 || d < 1 || d > 30) return null;
+        return `${y} سنة و${d} يوم`;
       }
       if (mode === 'months') {
         const m = n('n-age-m'), d = n('n-age-d');
@@ -842,7 +869,7 @@
     }
 
     function newAnother() {
-      ['n-name', 'n-phone', 'n-ref', 'n-disc', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-mo', 'n-age-dd'].forEach(id => $(id).value = '');
+      ['n-name', 'n-phone', 'n-ref', 'n-disc', 'n-time', 'n-age-y', 'n-age-m', 'n-age-d', 'n-age-mo', 'n-age-dd', 'n-age-ym-y', 'n-age-ym-m', 'n-age-yd-y', 'n-age-yd-d'].forEach(id => $(id).value = '');
       $('n-age-mode').value = 'years'; nAgeMode(); setVisit('new'); $('n-time-warn').style.display = 'none';
       $('n-send-msg').textContent = ''; receiptFile = null; prepToken++;
       $('new-done').classList.add('hidden');
