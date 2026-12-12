@@ -85,7 +85,15 @@
     .tabs.main-tabs .tab { font-size: .9rem; padding: 12px 2px; }
     #print-slip { display: none; }
     #print-slip .no-print { display: none !important; }
+    #login { max-width: 380px; margin: 40px auto; background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; text-align: center; }
+    #login h2 { color: var(--primary-dark); margin-bottom: 16px; font-size: 1.2rem; }
+    #login .btn-create { margin-top: 10px; }
+    #login .btn-create:disabled, #l-pass:disabled { opacity: .5; cursor: not-allowed; }
+    #l-bio { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
+    #l-msg { margin-top: 12px; font-weight: 700; color: #dc2626; min-height: 1.4em; line-height: 1.6; }
+    .top-actions { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
     @media print {
+      #login { display: none !important; }
       @page { size: 100mm 150mm; margin: 0; }
       html, body { margin: 0; padding: 0; min-height: 0; background: #fff; }
       .container, .modal { display: none !important; }
@@ -95,7 +103,23 @@
 </head>
 <body>
 
-  <div class="container">
+  <div id="login" class="hidden">
+    <img src="/icon-192.png" alt="لوجو عيادة الشروق" style="height:110px;max-width:100%;object-fit:contain;margin-bottom:12px"
+         onerror="if (!this.dataset.alt) { this.dataset.alt = 1; this.src = '/icon-194.png'; } else this.style.display = 'none'">
+    <h2><i class="fa-solid fa-lock"></i> لوحة الريسبشن - عيادة الشروق</h2>
+    <form onsubmit="event.preventDefault(); passwordLogin()">
+      <input type="password" id="l-pass" class="form-control" placeholder="الباسورد" autocomplete="current-password">
+      <button type="submit" class="btn-create" id="l-btn">دخول</button>
+    </form>
+    <button type="button" class="btn-create" id="l-bio" onclick="bioLogin()"><i class="fa-solid fa-fingerprint"></i> الدخول بالبصمة</button>
+    <div id="l-msg" role="alert"></div>
+  </div>
+
+  <div class="container hidden" id="app">
+    <div class="top-actions">
+      <button class="btn btn-files hidden" id="bio-on" onclick="enableBio()"><i class="fa-solid fa-fingerprint"></i> فعّل البصمة على الجهاز ده</button>
+      <button class="btn btn-delete" style="margin:0" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> قفل</button>
+    </div>
     <div class="header">
       <h1>لوحة الريسبشن - إدارة الحجوزات</h1>
       <p>عيادة الشروق للرعاية الطبية الشاملة</p>
@@ -259,8 +283,22 @@
   <div id="edit-modal" class="modal hidden">
     <div class="modal-box">
       <div style="font-weight:800;color:var(--primary-dark);font-size:1.1rem" id="e-title"></div>
+      <div style="margin:12px 0 4px;font-weight:800">اسم المريض</div>
+      <input type="text" id="e-name" class="form-control">
+      <div style="margin:12px 0 4px;font-weight:800">السن (مثال: 7 سنة / 5 شهر / 20 يوم)</div>
+      <input type="text" id="e-age" class="form-control" oninput="updateEPrice()">
+      <div style="margin:12px 0 4px;font-weight:800">القسم / العيادة</div>
+      <input type="text" id="e-dept" class="form-control">
+      <div style="margin:12px 0 4px;font-weight:800">اليوم (يوم/شهر/سنة)</div>
+      <input type="text" id="e-day" class="form-control" placeholder="12/12/2026">
+      <div style="margin:12px 0 4px;font-weight:800">الميعاد</div>
+      <input type="text" id="e-time" class="form-control" placeholder="06:30 PM" style="direction:ltr;text-align:right">
+      <div style="margin:12px 0 4px;font-weight:800">الحالة</div>
+      <select id="e-status" class="form-control"><option value="pending">قيد الانتظار</option><option value="approved">تم القبول</option><option value="rejected">مرفوض / مؤجل</option><option value="done">تم الكشف والدفع</option></select>
+      <div style="margin:12px 0 4px;font-weight:800">الملاحظة (بتظهر للمريض)</div>
+      <input type="text" id="e-note" class="form-control">
       <div style="margin:12px 0 4px;font-weight:800">نوع الزيارة</div>
-      <select id="e-visit" class="form-control"><option value="new">كشف جديد</option><option value="re">إعادة كشف</option></select>
+      <select id="e-visit" class="form-control" onchange="updateEPrice()"><option value="new">كشف جديد</option><option value="re">إعادة كشف</option></select>
       <div style="margin:12px 0 6px;font-weight:800">الخدمات (اختار واحدة أو أكتر)</div>
       <div id="e-services"></div>
       <div style="margin:12px 0 4px;font-weight:800">رقم التليفون</div>
@@ -342,22 +380,137 @@
       });
     }
 
-    async function fetchBookings() {
-      if (!key) {
-        key = (prompt('ادخل الرمز السري للريسبشن') || '').trim();
-        if (!key) { msg('الصفحة محمية بالرمز السري.<br><button class="btn btn-approve" style="margin:12px auto 0" onclick="fetchBookings()">إدخال الرمز</button>'); return; }
+    // ===== الدخول بالباسورد أو البصمة =====
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+    };
+    const bioSaved = () => { try { return JSON.parse(store.get('bio')); } catch (e) { return null; } };
+    const bioSupported = () => !!(window.PublicKeyCredential && navigator.credentials);
+    const lockText = sec => `محاولات غلط كتير. استنى ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    let lockTimer = 0, busy = false;
+
+    function showLogin(text) {
+      $('app').classList.add('hidden');
+      document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+      $('login').classList.remove('hidden');
+      $('l-msg').textContent = text || '';
+      paintLogin();
+    }
+    function paintLogin() {
+      clearTimeout(lockTimer);
+      const left = Math.ceil((Number(store.get('lockUntil') || 0) - Date.now()) / 1000);
+      const locked = left > 0;
+      // بعد المحاولات التالتة: لو الجهاز متفعّل عليه البصمة، لازم تدخل بيها
+      const needBio = !!store.get('needBio') && !!bioSaved() && bioSupported();
+      $('l-pass').disabled = $('l-btn').disabled = locked || needBio;
+      $('l-bio').disabled = locked;
+      if (locked) {
+        $('l-msg').textContent = lockText(left);
+        $('l-msg').dataset.lock = '1';
+        lockTimer = setTimeout(paintLogin, 500);
+        return;
       }
+      if (needBio) $('l-msg').textContent = 'حط بصمتك عشان تدخل: دوس على "الدخول بالبصمة".';
+      else if ($('l-msg').dataset.lock) $('l-msg').textContent = store.get('needBio') ? 'محاولات غلط كتير. البصمة مش متفعّلة على الجهاز ده، اكتب الباسورد الصح.' : 'جرّب تاني.';
+      delete $('l-msg').dataset.lock;
+    }
+    function startLock(r) {
+      store.set('lockUntil', Date.now() + r.wait * 1000);
+      if (r.biometric) store.set('needBio', '1');
+    }
+
+    async function tryKey(candidate, viaBio) {
+      if (busy) return;
+      busy = true;
+      $('l-msg').textContent = 'جاري التأكد...';
+      try {
+        const r = await jsonp({ action: 'login', key: candidate });
+        if (r.ok) {
+          key = candidate;
+          sessionStorage.setItem('rk', key);
+          store.set('lockUntil', null); store.set('needBio', null);
+          $('l-pass').value = ''; $('l-msg').textContent = '';
+          openApp();
+          return;
+        }
+        if (r.error === 'locked') { startLock(r); showLogin(); return; }
+        if (r.error === 'unauthorized') {
+          if (viaBio) { // الباسورد اتغير من بعد تفعيل البصمة
+            store.set('bio', null); store.set('needBio', null);
+            showLogin('الباسورد اتغير. ادخل بالباسورد الجديد وفعّل البصمة تاني.');
+            return;
+          }
+          $('l-pass').value = '';
+          showLogin('الباسورد غلط.' + (r.left ? ` فاضل ${r.left} محاولة قبل الانتظار.` : ''));
+          return;
+        }
+        showLogin('السيرفر لسه بالنسخة القديمة. انشر Code.gs الجديد (New version).');
+      } catch (e) {
+        showLogin('تعذر الاتصال بالسيرفر.');
+      } finally { busy = false; }
+    }
+    function passwordLogin() {
+      const v = $('l-pass').value.trim();
+      if (v) tryKey(v, false);
+    }
+
+    const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const fromB64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+    const random = () => crypto.getRandomValues(new Uint8Array(32));
+
+    async function bioLogin() {
+      const saved = bioSaved();
+      if (!bioSupported()) { $('l-msg').textContent = 'المتصفح ده مش بيدعم البصمة.'; return; }
+      if (!saved) { $('l-msg').textContent = 'أول مرة: ادخل بالباسورد، وبعدين دوس "فعّل البصمة على الجهاز ده".'; return; }
+      try {
+        await navigator.credentials.get({ publicKey: { challenge: random(), allowCredentials: [{ type: 'public-key', id: fromB64(saved.id) }], userVerification: 'required', timeout: 60000 } });
+      } catch (e) { $('l-msg').textContent = 'البصمة ماتأكدتش. جرّب تاني.'; return; }
+      tryKey(saved.key, true);
+    }
+
+    async function enableBio() {
+      try {
+        const cred = await navigator.credentials.create({ publicKey: {
+          challenge: random(),
+          rp: { name: 'عيادة الشروق' },
+          user: { id: random(), name: 'reception', displayName: 'الريسبشن' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+          timeout: 60000
+        } });
+        store.set('bio', JSON.stringify({ id: toB64(cred.rawId), key }));
+        if (!bioSaved()) throw new Error('storage');
+        $('bio-on').classList.add('hidden');
+        alert('تمام، البصمة اتفعّلت على الجهاز ده.');
+      } catch (e) { alert('ماتفعّلتش البصمة. اتأكد إن الجهاز عليه بصمة أو قفل شاشة.'); }
+    }
+
+    function openApp() {
+      $('login').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      $('bio-on').classList.toggle('hidden', !bioSupported() || !!bioSaved());
+      fetchBookings();
+    }
+    function logout(text) {
+      key = ''; sessionStorage.removeItem('rk');
+      allBookings = [];
+      stopScan(); closeFiles(); closeViewer(); closeInvoice();
+      $('list').innerHTML = ''; $('s-result').innerHTML = ''; $('report').innerHTML = ''; $('stats').innerHTML = ''; $('print-slip').innerHTML = '';
+      showLogin(typeof text === 'string' ? text : '');
+    }
+
+    async function fetchBookings() {
+      if (!key) return;
       try {
         const r = await jsonp({ action: 'list', key });
+        if (!key) return; // الصفحة اتقفلت في الأثناء
         if (!r.ok) {
-          if (r.error === 'unauthorized') {
-            key = ''; sessionStorage.removeItem('rk');
-            msg('الرمز السري غير صحيح.<br><button class="btn btn-approve" style="margin:12px auto 0" onclick="fetchBookings()">إعادة المحاولة</button>');
-          } else if (r.error === 'locked') msg('محاولات كتير بالرمز الغلط، الصفحة مقفولة مؤقتاً. استنى 10 دقايق وجرّب تاني.');
+          if (r.error === 'unauthorized') logout('الباسورد غلط أو اتغير.');
+          else if (r.error === 'locked') { if (!allBookings.length) msg(lockText(r.wait) + '، وهنحاول تاني تلقائياً.'); }
           else msg('حدث خطأ أثناء تحميل الحجوزات.');
           return;
         }
-        sessionStorage.setItem('rk', key);
         allBookings = r.bookings || [];
         filterData();
       } catch (e) {
@@ -512,64 +665,82 @@
     function totalPrice(names, years) { return names.reduce((a, n) => a + priceFor(n, years), 0); }
     function serviceString(names, revisit, price) { return `${revisit ? 'إعادة كشف: ' : ''}${names.join(' + ')} - ${price} جنيه`; }
 
-    let editCode = '';
+    let editCode = '', editStart = null;
+    const E_FIELDS = { name: 'e-name', age: 'e-age', dept: 'e-dept', day: 'e-day', time: 'e-time', status: 'e-status', note: 'e-note', phone: 'e-phone', referrer: 'e-ref' };
     function openEdit(code) {
       const b = allBookings.find(x => x.code === code);
       if (!b) return;
       editCode = code;
       const { revisit, names } = parseService(b);
       $('e-title').textContent = `${b.name} — ${b.code}`;
+      Object.entries(E_FIELDS).forEach(([k, id]) => { $(id).value = b[k] || ''; });
       $('e-visit').value = revisit ? 're' : 'new';
-      $('e-phone').value = b.phone || '';
-      $('e-ref').value = b.referrer || '';
       $('e-disc').value = Number(b.discount) > 0 ? b.discount : '';
-      $('e-services').innerHTML = SERVICES.map(s =>
+      // لو الحجز فيه خدمة مش في القايمة بتفضل ظاهرة ومتعلّم عليها
+      $('e-services').innerHTML = [...new Set([...SERVICES, ...names])].map(s =>
         `<label class="svc-opt"><input type="checkbox" class="e-svc" value="${esc(s)}" ${names.includes(s) ? 'checked' : ''} onchange="updateEPrice()"> ${esc(s)}</label>`).join('');
+      // القيم زي ما هي ظاهرة أول ما الشاشة تفتح، عشان نبعت اللي اتغير بس
+      editStart = { fields: Object.fromEntries(Object.entries(E_FIELDS).map(([k, id]) => [k, $(id).value.trim()])), price: priceInputs() };
       updateEPrice();
       $('edit-modal').classList.remove('hidden');
     }
     function closeEdit() { $('edit-modal').classList.add('hidden'); }
     function editedNames() { return [...document.querySelectorAll('.e-svc:checked')].map(i => i.value); }
+    function editedYears() { return ageYearsOf({ age: $('e-age').value.trim() }); }
+    function priceInputs() { return JSON.stringify([editedNames(), $('e-visit').value, Number($('e-disc').value) || 0, editedYears()]); }
     function updateEPrice() {
       const b = allBookings.find(x => x.code === editCode);
       const names = editedNames();
-      if (!names.length || !b) { $('e-price').textContent = 'اختار كشف واحد على الأقل'; return; }
-      const base = totalPrice(names, ageYearsOf(b));
+      if (!b) return;
+      if (editStart && priceInputs() === editStart.price) { $('e-price').textContent = `السعر الحالي: ${bPrice(b)} جنيه`; return; }
+      if (!names.length) { $('e-price').textContent = 'اختار كشف واحد على الأقل'; return; }
+      const base = totalPrice(names, editedYears());
       const d = Number($('e-disc').value) || 0;
       $('e-price').textContent = d > 0 ? `السعر: ${base} − خصم ${d} = ${Math.max(0, base - d)} جنيه` : `السعر الإجمالي: ${base} جنيه`;
     }
 
     async function saveEdit() {
       const b = allBookings.find(x => x.code === editCode);
-      const names = editedNames();
       if (!b) return;
-      if (!names.length) { alert('اختار كشف واحد على الأقل.'); return; }
-      const phone = $('e-phone').value.trim();
-      if (!/^\d{11}$/.test(phone)) { alert('رقم التليفون لازم 11 رقم.'); return; }
-      const revisit = $('e-visit').value === 're';
-      const base = totalPrice(names, ageYearsOf(b));
-      const dRaw = $('e-disc').value.trim();
-      const disc = dRaw === '' ? 0 : Number(dRaw);
-      if (!Number.isInteger(disc) || disc < 0 || disc > base) { alert('الخصم لازم يكون رقم صحيح من صفر لحد ' + base + ' جنيه.'); return; }
-      const price = base - disc;
-      const referrer = $('e-ref').value.trim();
+      const changes = {};
+      Object.entries(E_FIELDS).forEach(([k, id]) => { const v = $(id).value.trim(); if (v !== editStart.fields[k]) changes[k] = v; });
+      const has = k => changes[k] !== undefined;
+      if (has('name') && changes.name.length < 3) return alert('اكتب الاسم كامل.');
+      if (has('age') && !/^\d+\s*(سنة|شهر|يوم)/.test(changes.age)) return alert('اكتب السن كده: 7 سنة، أو 5 شهر، أو 20 يوم.');
+      if (has('phone') && !/^\d{11}$/.test(changes.phone)) return alert('رقم التليفون لازم 11 رقم.');
+      if (has('day') && !/\d{1,2}\/\d{1,2}\/\d{4}/.test(changes.day)) return alert('اكتب اليوم كده: 12/12/2026');
+      if (has('time') && !/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(changes.time)) return alert('اكتب الميعاد كده: 06:30 PM');
+      // السعر بيتحسب من جديد بس لو الخدمة أو الزيارة أو الخصم أو السن اتغيروا
+      if (priceInputs() !== editStart.price) {
+        const names = editedNames();
+        if (!names.length) return alert('اختار كشف واحد على الأقل.');
+        const base = totalPrice(names, editedYears());
+        const disc = Number($('e-disc').value.trim() || 0);
+        if (!Number.isInteger(disc) || disc < 0 || disc > base) return alert('الخصم لازم يكون رقم صحيح من صفر لحد ' + base + ' جنيه.');
+        changes.service = serviceString(names, $('e-visit').value === 're', base - disc);
+        changes.discount = String(disc);
+      }
+      if (!Object.keys(changes).length) return closeEdit();
       const btn = $('e-save'); btn.disabled = true;
       try {
-        const r = await jsonp({ action: 'edit', key, code: editCode, service: serviceString(names, revisit, price), referrer, discount: disc, phone });
-        if (!r.ok) throw new Error(r.error);
+        const r = await jsonp({ action: 'edit', key, code: b.code, ...changes });
+        if (!r.ok) throw new Error(r.error === 'locked' ? lockText(r.wait) : r.error);
         closeEdit();
         await fetchBookings();
         const nb = allBookings.find(x => x.code === b.code);
-        if (nb && String(nb.phone || '') !== phone) {
-          alert('تم حفظ باقي التعديلات، لكن رقم التليفون ماتغيرش في الشيت. لازم تحدّث ملف Code.gs عشان يقبل تعديل الرقم، وتنشر نسخة جديدة (New version).');
+        if (!nb) return;
+        if (Object.keys(changes).some(k => String(nb[k] || '') !== changes[k])) {
+          alert('في بيانات ماتغيرتش في الشيت. لازم تنشر نسخة Code.gs الجديدة (New version).');
+          return;
         }
-        lastPhone = phone;
         if (confirm('تم حفظ التعديل. تطبع إيصال جديد؟')) {
-          $('print-slip').innerHTML = compactReceipt({ code: b.code, name: b.name, age: b.age, service: names.join(' + '), price, discount: disc, dept: b.dept, day: b.day, time: b.time, visit: revisit ? 'إعادة كشف' : 'كشف جديد', note: 'إيصال معدّل. احتفظ بالكود.' });
+          const p = parseService(nb);
+          lastPhone = nb.phone || '';
+          $('print-slip').innerHTML = compactReceipt({ code: nb.code, name: nb.name, age: nb.age, service: p.names.join(' + '), price: bPrice(nb), discount: Number(nb.discount) || 0, dept: nb.dept, day: nb.day, time: nb.time, visit: p.revisit ? 'إعادة كشف' : 'كشف جديد', note: 'إيصال معدّل. احتفظ بالكود.' });
           printSlip();
         }
       } catch (e) {
-        const EM = { unauthorized: 'الرمز السري غلط.', locked: 'محاولات كتير بالرمز الغلط. استنى 10 دقايق.', notfound: 'الحجز مش موجود.', unknown: 'السيرفر مش عارف أمر التعديل. لازم تنشر نسخة Code.gs الجديدة (New version).' };
+        const EM = { unauthorized: 'الرمز السري غلط.', notfound: 'الحجز مش موجود.', invalid: 'راجع البيانات.', unknown: 'السيرفر مش عارف أمر التعديل. لازم تنشر نسخة Code.gs الجديدة (New version).' };
         alert('تعذر حفظ التعديل: ' + (EM[e.message] || e.message || 'خطأ غير معروف'));
       } finally { btn.disabled = false; }
     }
@@ -878,10 +1049,7 @@
       const referrer = $('n-ref').value.trim();
       if (problems.length) { err.innerHTML = problems.join('<br>'); err.style.display = 'block'; return; }
 
-      if (!key) {
-        key = (prompt('ادخل الرمز السري للريسبشن') || '').trim();
-        if (!key) return;
-      }
+      if (!key) return showLogin();
       const btn = $('n-btn'); btn.disabled = true;
       try {
         const dept = 'عيادة القلب (د. أسماء بركات)';
@@ -915,8 +1083,8 @@
         $('new-done').classList.remove('hidden');
         fetchBookings();
       } catch (e) {
-        const M = { duplicate: 'فيه حجز بنفس الميعاد لنفس الرقم بالفعل.', too_many: 'الرقم ده عليه 3 حجوزات نشطة بالفعل.', invalid: 'راجع البيانات (الاسم / السن / التاريخ / الساعة).', unauthorized: 'الرمز السري غلط.', locked: 'محاولات كتير بالرمز الغلط. استنى 10 دقايق.' };
-        if (e.message === 'unauthorized') { key = ''; sessionStorage.removeItem('rk'); }
+        const M = { duplicate: 'فيه حجز بنفس الميعاد لنفس الرقم بالفعل.', too_many: 'الرقم ده عليه 3 حجوزات نشطة بالفعل.', invalid: 'راجع البيانات (الاسم / السن / التاريخ / الساعة).', unauthorized: 'الرمز السري غلط.', locked: 'محاولات كتير بالرمز الغلط. استنى شوية وجرّب تاني.' };
+        if (e.message === 'unauthorized') logout('الباسورد غلط أو اتغير.');
         alert(M[e.message] || 'تعذر إنشاء الحجز، تأكد من الإنترنت وحاول مرة أخرى.');
       } finally {
         btn.disabled = false;
@@ -1253,7 +1421,7 @@
       refresh();
     }
 
-    fetchBookings();
+    if (key) openApp(); else showLogin();
     setInterval(() => {
       const a = document.activeElement;
       if (key && !(a && a.classList && a.classList.contains('note-input'))) fetchBookings();
