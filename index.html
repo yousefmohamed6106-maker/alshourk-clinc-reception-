@@ -285,8 +285,32 @@
       <div style="font-weight:800;color:var(--primary-dark);font-size:1.1rem" id="e-title"></div>
       <div style="margin:12px 0 4px;font-weight:800">اسم المريض</div>
       <input type="text" id="e-name" class="form-control">
-      <div style="margin:12px 0 4px;font-weight:800">السن (مثال: 7 سنة / 5 شهر / 20 يوم)</div>
-      <input type="text" id="e-age" class="form-control" oninput="updateEPrice()">
+      <div style="margin:12px 0 4px;font-weight:800">السن</div>
+      <div oninput="updateEPrice()" onchange="updateEPrice()">
+          <select id="e-age-mode" class="form-control" onchange="nAgeMode('e')">
+            <option value="years">بالسنوات (من سنة فأكثر)</option>
+            <option value="yearsmonths">بالسنوات والأشهر</option>
+            <option value="yearsdays">بالسنوات والأيام</option>
+            <option value="months">بالشهور والأيام (رضيع / أقل من سنة)</option>
+            <option value="monthsonly">بالشهور فقط (رضيع)</option>
+            <option value="days">بالأيام فقط (حديث الولادة)</option>
+          </select>
+          <div id="e-age-years" class="row"><input type="number" id="e-age-y" class="form-control" placeholder="عدد السنوات (مثال: 7)" inputmode="numeric"></div>
+          <div id="e-age-yearsmonths" class="row hidden">
+            <input type="number" id="e-age-ym-y" class="form-control" placeholder="سنين (مثال: 3)" inputmode="numeric">
+            <input type="number" id="e-age-ym-m" class="form-control" placeholder="شهور (مثال: 5)" inputmode="numeric">
+          </div>
+          <div id="e-age-yearsdays" class="row hidden">
+            <input type="number" id="e-age-yd-y" class="form-control" placeholder="سنين (مثال: 2)" inputmode="numeric">
+            <input type="number" id="e-age-yd-d" class="form-control" placeholder="أيام (مثال: 12)" inputmode="numeric">
+          </div>
+          <div id="e-age-months" class="row hidden">
+            <input type="number" id="e-age-m" class="form-control" placeholder="شهور (مثال: 2)" inputmode="numeric">
+            <input type="number" id="e-age-d" class="form-control" placeholder="أيام (مثال: 17)" inputmode="numeric">
+          </div>
+          <div id="e-age-monthsonly" class="row hidden"><input type="number" id="e-age-mo" class="form-control" placeholder="عدد الشهور (مثال: 8)" inputmode="numeric"></div>
+          <div id="e-age-days" class="row hidden"><input type="number" id="e-age-dd" class="form-control" placeholder="عدد الأيام (مثال: 20)" inputmode="numeric"></div>
+      </div>
       <div style="margin:12px 0 4px;font-weight:800">القسم / العيادة</div>
       <input type="text" id="e-dept" class="form-control">
       <div style="margin:12px 0 4px;font-weight:800">اليوم (يوم/شهر/سنة)</div>
@@ -666,7 +690,32 @@
     function serviceString(names, revisit, price) { return `${revisit ? 'إعادة كشف: ' : ''}${names.join(' + ')} - ${price} جنيه`; }
 
     let editCode = '', editStart = null;
-    const E_FIELDS = { name: 'e-name', age: 'e-age', dept: 'e-dept', day: 'e-day', time: 'e-time', status: 'e-status', note: 'e-note', phone: 'e-phone', referrer: 'e-ref' };
+    const E_FIELDS = { name: 'e-name', dept: 'e-dept', day: 'e-day', time: 'e-time', status: 'e-status', note: 'e-note', phone: 'e-phone', referrer: 'e-ref' };
+    const E_AGE_IDS = ['e-age-mode', 'e-age-y', 'e-age-ym-y', 'e-age-ym-m', 'e-age-yd-y', 'e-age-yd-d', 'e-age-m', 'e-age-d', 'e-age-mo', 'e-age-dd'];
+    const ageSnapshot = () => E_AGE_IDS.map(id => $(id).value.trim()).join('|');
+    // بنملأ القايمة والخانات من السن المتسجل
+    function fillEditAge(age) {
+      E_AGE_IDS.slice(1).forEach(id => { $(id).value = ''; });
+      let mode = 'years';
+      const m = String(age || '').trim().match(/^(\d+)\s*(سنة|شهر|يوم)?(?:\s*و\s*(\d+)\s*(شهر|يوم))?$/);
+      if (m) {
+        const [, a, unit = 'سنة', b2, unit2] = m;
+        if (unit === 'سنة' && unit2 === 'شهر') { mode = 'yearsmonths'; $('e-age-ym-y').value = a; $('e-age-ym-m').value = b2; }
+        else if (unit === 'سنة' && unit2 === 'يوم') { mode = 'yearsdays'; $('e-age-yd-y').value = a; $('e-age-yd-d').value = b2; }
+        else if (unit === 'سنة') $('e-age-y').value = a;
+        else if (unit === 'شهر' && b2) { mode = 'months'; $('e-age-m').value = a; $('e-age-d').value = b2; }
+        else if (unit === 'شهر') { mode = 'monthsonly'; $('e-age-mo').value = a; }
+        else { mode = 'days'; $('e-age-dd').value = a; }
+      }
+      $('e-age-mode').value = mode;
+      nAgeMode('e');
+    }
+    // لو محدش لمس السن بيفضل زي ما هو، ولو اتغير بنقراه من الخانات
+    function editedAge() {
+      if (ageSnapshot() !== editStart.age) return nGetAge('e');
+      const b = allBookings.find(x => x.code === editCode);
+      return String((b && b.age) || '').trim();
+    }
     function openEdit(code) {
       const b = allBookings.find(x => x.code === code);
       if (!b) return;
@@ -679,14 +728,16 @@
       // لو الحجز فيه خدمة مش في القايمة بتفضل ظاهرة ومتعلّم عليها
       $('e-services').innerHTML = [...new Set([...SERVICES, ...names])].map(s =>
         `<label class="svc-opt"><input type="checkbox" class="e-svc" value="${esc(s)}" ${names.includes(s) ? 'checked' : ''} onchange="updateEPrice()"> ${esc(s)}</label>`).join('');
+      fillEditAge(b.age);
       // القيم زي ما هي ظاهرة أول ما الشاشة تفتح، عشان نبعت اللي اتغير بس
-      editStart = { fields: Object.fromEntries(Object.entries(E_FIELDS).map(([k, id]) => [k, $(id).value.trim()])), price: priceInputs() };
+      editStart = { fields: Object.fromEntries(Object.entries(E_FIELDS).map(([k, id]) => [k, $(id).value.trim()])), age: ageSnapshot() };
+      editStart.price = priceInputs();
       updateEPrice();
       $('edit-modal').classList.remove('hidden');
     }
     function closeEdit() { $('edit-modal').classList.add('hidden'); }
     function editedNames() { return [...document.querySelectorAll('.e-svc:checked')].map(i => i.value); }
-    function editedYears() { return ageYearsOf({ age: $('e-age').value.trim() }); }
+    function editedYears() { return ageYearsOf({ age: editedAge() || '' }); }
     function priceInputs() { return JSON.stringify([editedNames(), $('e-visit').value, Number($('e-disc').value) || 0, editedYears()]); }
     function updateEPrice() {
       const b = allBookings.find(x => x.code === editCode);
@@ -704,9 +755,13 @@
       if (!b) return;
       const changes = {};
       Object.entries(E_FIELDS).forEach(([k, id]) => { const v = $(id).value.trim(); if (v !== editStart.fields[k]) changes[k] = v; });
+      if (ageSnapshot() !== editStart.age) {
+        const age = editedAge();
+        if (!age) return alert('السن غير صحيح.');
+        if (age !== String(b.age || '').trim()) changes.age = age;
+      }
       const has = k => changes[k] !== undefined;
       if (has('name') && changes.name.length < 3) return alert('اكتب الاسم كامل.');
-      if (has('age') && !/^\d+\s*(سنة|شهر|يوم)/.test(changes.age)) return alert('اكتب السن كده: 7 سنة، أو 5 شهر، أو 20 يوم.');
       if (has('phone') && !/^\d{11}$/.test(changes.phone)) return alert('رقم التليفون لازم 11 رقم.');
       if (has('day') && !/\d{1,2}\/\d{1,2}\/\d{4}/.test(changes.day)) return alert('اكتب اليوم كده: 12/12/2026');
       if (has('time') && !/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(changes.time)) return alert('اكتب الميعاد كده: 06:30 PM');
@@ -953,35 +1008,35 @@
       }
     }
 
-    function nAgeMode() {
-      const m = $('n-age-mode').value;
-      $('n-age-years').classList.toggle('hidden', m !== 'years');
-      $('n-age-yearsmonths').classList.toggle('hidden', m !== 'yearsmonths');
-      $('n-age-yearsdays').classList.toggle('hidden', m !== 'yearsdays');
-      $('n-age-months').classList.toggle('hidden', m !== 'months');
-      $('n-age-monthsonly').classList.toggle('hidden', m !== 'monthsonly');
-      $('n-age-days').classList.toggle('hidden', m !== 'days');
+    function nAgeMode(p = 'n') {
+      const m = $(p + '-age-mode').value;
+      $(p + '-age-years').classList.toggle('hidden', m !== 'years');
+      $(p + '-age-yearsmonths').classList.toggle('hidden', m !== 'yearsmonths');
+      $(p + '-age-yearsdays').classList.toggle('hidden', m !== 'yearsdays');
+      $(p + '-age-months').classList.toggle('hidden', m !== 'months');
+      $(p + '-age-monthsonly').classList.toggle('hidden', m !== 'monthsonly');
+      $(p + '-age-days').classList.toggle('hidden', m !== 'days');
     }
 
-    function nGetAge() {
-      const mode = $('n-age-mode').value;
+    function nGetAge(p = 'n') {
+      const mode = $(p + '-age-mode').value;
       const n = id => { const v = $(id).value.trim(); return v === '' ? 0 : Number(v); };
       if (mode === 'years') {
-        const y = n('n-age-y');
+        const y = n(p + '-age-y');
         return (Number.isInteger(y) && y >= 1 && y <= 120) ? `${y} سنة` : null;
       }
       if (mode === 'yearsmonths') {
-        const y = n('n-age-ym-y'), m = n('n-age-ym-m');
+        const y = n(p + '-age-ym-y'), m = n(p + '-age-ym-m');
         if (!Number.isInteger(y) || !Number.isInteger(m) || y < 1 || y > 120 || m < 1 || m > 11) return null;
         return `${y} سنة و${m} شهر`;
       }
       if (mode === 'yearsdays') {
-        const y = n('n-age-yd-y'), d = n('n-age-yd-d');
+        const y = n(p + '-age-yd-y'), d = n(p + '-age-yd-d');
         if (!Number.isInteger(y) || !Number.isInteger(d) || y < 1 || y > 120 || d < 1 || d > 30) return null;
         return `${y} سنة و${d} يوم`;
       }
       if (mode === 'months') {
-        const m = n('n-age-m'), d = n('n-age-d');
+        const m = n(p + '-age-m'), d = n(p + '-age-d');
         if (!Number.isInteger(m) || !Number.isInteger(d) || m < 0 || d < 0 || m > 59 || d > 30 || (m + d) === 0) return null;
         const parts = [];
         if (m) parts.push(`${m} شهر`);
@@ -989,10 +1044,10 @@
         return parts.join(' و');
       }
       if (mode === 'monthsonly') {
-        const mo = n('n-age-mo');
+        const mo = n(p + '-age-mo');
         return (Number.isInteger(mo) && mo >= 1 && mo <= 59) ? `${mo} شهر` : null;
       }
-      const dd = n('n-age-dd');
+      const dd = n(p + '-age-dd');
       return (Number.isInteger(dd) && dd >= 1 && dd <= 365) ? `${dd} يوم` : null;
     }
 
